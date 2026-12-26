@@ -1,0 +1,3498 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Olhar 360°: Trilhos Infinitos</title>
+  <meta name="claude:search" content="A first-person 3D mobile game in Portuguese where you stand at a railway crossing and must stare at approaching trains and snakes/scorpions to make them vanish, using phone gyroscope tilt or touch-drag to look around a 360° scene with day/rain/snow weather and a top-5 leaderboard. Also called 'Olhar 360: Trilhos Infinitos' or 'railway staring game'." />
+  <script type="text/javascript" nonce="2613e833959d4bd3890038e38a8" src="//local.adguard.org?ts=1798248698688&amp;type=content-script&amp;dmn=fcc043e3-2188-422c-9522-7c16c4b0489f.frame.claudeusercontent.com&amp;url=https%3A%2F%2Ffcc043e3-2188-422c-9522-7c16c4b0489f.frame.claudeusercontent.com%2F_f%2F1798248491-5b58%2F_src%2Findex.html%3F__frame_t%3D%26__frame_hash%3D64458259e15234c7e33488b2&amp;app=com.google.Chrome&amp;css=3&amp;js=1&amp;rel=1&amp;rji=1&amp;sbe=1"></script><script type="text/javascript" nonce="2613e833959d4bd3890038e38a8" src="//local.adguard.org?ts=1798248698688&amp;ust=AWZjYzA0M2UzLTIxODgtNDIyYy05NTIyLTdjMTZjNGIwNDg5Zi5mcmFtZS5jbGF1ZGV1c2VyY29udGVudC5jb20AEp8CkXGVlfiBy2ux9BBAow.3sdoWpSu9HMy6OekQ7xoww&amp;type=user-script"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0b1220; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      user-select: none; -webkit-user-select: none;
+    }
+    #gameCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; touch-action: none; z-index: 1;
+    }
+    button, input { pointer-events: auto; touch-action: manipulation; font-family: inherit; }
+
+    /* VR Split Divider */
+    #vrDivider {
+      display: none; position: fixed; top: 0; bottom: 0; left: 50%;
+      width: 2px; background: rgba(255,255,255,0.45); transform: translateX(-50%);
+      z-index: 20; pointer-events: none;
+    }
+
+    /* Non-blocking Snow Screen Splashes Overlay (Levels 5-6) */
+    #snow-splashes {
+      position: fixed; inset: 0; z-index: 22; pointer-events: none; overflow: hidden;
+    }
+    .snow-splat {
+      position: fixed; border-radius: 50%; pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.75);
+      background:
+        radial-gradient(circle at 38% 36%, rgba(255,255,255,0.92) 0%, rgba(235,246,255,0.68) 38%, rgba(210,232,250,0.22) 68%, rgba(255,255,255,0) 78%),
+        radial-gradient(circle at 65% 58%, rgba(255,255,255,0.75) 0%, rgba(225,240,255,0.3) 40%, rgba(255,255,255,0) 72%);
+      filter: blur(1.2px);
+      opacity: 0;
+      animation: snowSplatAnim 2.8s ease-out forwards;
+    }
+    @keyframes snowSplatAnim {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.65); }
+      10% { opacity: 0.88; transform: translate(-50%, -50%) scale(1.0); }
+      65% { opacity: 0.72; transform: translate(-50%, -50%) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.12); }
+    }
+
+    /* Center Gaze Reticle */
+    #reticle {
+      display: none; position: fixed; top: 50%; left: 50%;
+      width: 72px; height: 72px; transform: translate(-50%, -50%);
+      z-index: 25; pointer-events: none;
+    }
+    #reticle svg { width: 72px; height: 72px; transform: rotate(-90deg); }
+    #reticleDot {
+      position: absolute; top: 50%; left: 50%; width: 7px; height: 7px;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      background: #fbbf24; box-shadow: 0 0 8px #fbbf24;
+    }
+    #reticle.locking #reticleDot { background: #22c55e; box-shadow: 0 0 12px #22c55e; }
+    #reticleLabel {
+      position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+      margin-top: 2px; font-size: 11px; font-weight: 800; color: #fbbf24;
+      text-shadow: 0 1px 4px #000; white-space: nowrap;
+    }
+
+    /* Dual VR Reticle Dots */
+    .vr-reticle {
+      display: none; position: fixed; top: 50%; width: 10px; height: 10px;
+      border-radius: 50%; border: 2px solid #fbbf24; background: rgba(251,191,36,0.35);
+      transform: translate(-50%, -50%); z-index: 24; pointer-events: none;
+    }
+    #vrRetL { left: 25%; }
+    #vrRetR { left: 75%; }
+
+    /* HUD */
+    #hudTop, #hudBottom {
+      display: none; position: fixed; left: 0; right: 0; z-index: 30;
+      pointer-events: none; padding-left: 12px; padding-right: 12px;
+    }
+    #hudTop {
+      top: 0; padding-top: max(10px, env(safe-area-inset-top));
+      justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    #hudBottom {
+      bottom: 0; padding-bottom: max(14px, env(safe-area-inset-bottom));
+      justify-content: center; align-items: center; gap: 14px;
+    }
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255,255,255,0.18);
+      backdrop-filter: blur(6px); border-radius: 999px; padding: 6px 12px;
+      font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 8px;
+      pointer-events: auto;
+    }
+    .hud-btn {
+      background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12px;
+      font-weight: 700; cursor: pointer;
+    }
+    .hud-btn:active { transform: scale(0.95); }
+    #btnBack, #btnForward { display: none !important; }
+    .walk-btn {
+      background: rgba(15, 23, 42, 0.82); border: 2px solid rgba(251,191,36,0.65);
+      color: #fbbf24; border-radius: 999px; padding: 12px 22px; font-size: 14px;
+      font-weight: 800; cursor: pointer; min-width: 118px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    }
+    .walk-btn:active, .walk-btn.active { background: #f59e0b; color: #0f172a; }
+
+    /* Phase Badge */
+    #hudPhase {
+      color: #93c5fd; font-size: 11px; letter-spacing: 0.04em;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+    }
+
+    /* Banners */
+    #levelBanner, #toastBanner {
+      display: none; position: fixed; left: 50%; transform: translateX(-50%);
+      z-index: 40; pointer-events: none; border-radius: 14px;
+      padding: 8px 18px; font-weight: 900; font-size: 14px; text-align: center;
+      white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    #levelBanner { top: 20%; background: #f59e0b; color: #0f172a; border: 2px solid #fef08a; }
+    #toastBanner { top: 29%; background: #16a34a; color: #fff; border: 2px solid #86efac; }
+
+    /* Distraction Toasts (Smartphone Notifications, Incoming Call, Radio PX) */
+    #distractionToast {
+      display: none; position: fixed; left: 50%;
+      top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+      transform: translateX(-50%) translateY(-18px);
+      width: min(92vw, 355px); z-index: 38; pointer-events: none;
+      border-radius: 16px; padding: 10px 13px;
+      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.55); backdrop-filter: blur(8px);
+      align-items: center; gap: 10px;
+      opacity: 0; transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+    }
+    #distractionToast.show {
+      opacity: 1; transform: translateX(-50%) translateY(0);
+    }
+    #distractionToast.kind-phone {
+      border-color: rgba(34, 197, 94, 0.65); background: rgba(12, 26, 20, 0.95);
+    }
+    #distractionToast.kind-radio {
+      border-color: rgba(245, 158, 11, 0.78); background: rgba(38, 24, 6, 0.95);
+    }
+    #distractionToast.kind-call {
+      border-color: rgba(56, 189, 248, 0.78); background: rgba(12, 22, 38, 0.96);
+    }
+    #distractionToast.vr-compact {
+      width: 44vw; left: 25%; font-size: 11px; padding: 7px 10px;
+    }
+    #distIcon {
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; background: rgba(255,255,255,0.12);
+    }
+    #distBody { flex: 1; min-width: 0; text-align: left; }
+    #distHeader {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; font-weight: 800; color: #94a3b8; margin-bottom: 2px;
+    }
+    #distSender { color: #f8fafc; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #distMsg { font-size: 12px; color: #e2e8f0; line-height: 1.25; }
+    #distCallActions { display: none; gap: 6px; flex-shrink: 0; }
+    .call-dot {
+      width: 24px; height: 24px; border-radius: 50%; display: flex;
+      align-items: center; justify-content: center; font-size: 12px;
+      animation: ringPulse 0.6s infinite alternate;
+    }
+    .call-dot.ans { background: #16a34a; }
+    .call-dot.dec { background: #dc2626; }
+    @keyframes ringPulse { from { transform: scale(0.92); } to { transform: scale(1.08); } }
+
+    /* Overlays */
+    .overlay {
+      position: fixed; inset: 0; z-index: 9999; pointer-events: auto;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px; background: rgba(9, 13, 22, 0.92); backdrop-filter: blur(6px);
+      overflow-y: auto;
+    }
+    .card {
+      width: 100%; max-width: 420px; margin: auto; background: #111827;
+      border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 22px;
+      padding: 22px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.4);
+      color: #fbbf24; font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+      text-transform: uppercase; margin-bottom: 10px;
+    }
+    h1 { font-size: 26px; font-weight: 900; line-height: 1.15; margin-bottom: 8px; }
+    h1 span { color: #fbbf24; }
+    .desc { font-size: 13px; color: #cbd5e1; line-height: 1.45; margin-bottom: 16px; }
+    .btn-primary {
+      width: 100%; padding: 14px; border: none; border-radius: 14px;
+      background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #0f172a;
+      font-size: 16px; font-weight: 900; cursor: pointer; margin-bottom: 10px;
+      box-shadow: 0 6px 20px rgba(245,158,11,0.35);
+    }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-secondary {
+      width: 100%; padding: 11px; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 14px; background: #1e293b; color: #f8fafc;
+      font-size: 13px; font-weight: 700; cursor: pointer; margin-bottom: 10px;
+    }
+    .btn-secondary.on { border-color: #22c55e; color: #86efac; background: rgba(22,163,74,0.18); }
+
+    .leaderboard {
+      margin-top: 8px; background: #0b1220; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px; padding: 10px 12px; text-align: left;
+    }
+    .leaderboard h3 {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: #fbbf24; margin-bottom: 6px;
+    }
+    .lb-row {
+      display: flex; justify-content: space-between; font-size: 12px;
+      padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .lb-row:last-child { border-bottom: none; }
+
+    .error-inline {
+      display: none; margin-top: 10px; padding: 10px; border-radius: 12px;
+      background: rgba(185,28,28,0.25); border: 1px solid #ef4444;
+      color: #fecaca; font-size: 12px; font-weight: 700;
+    }
+    #runtimeError {
+      display: none; position: fixed; left: 10px; right: 10px;
+      bottom: max(10px, env(safe-area-inset-bottom)); z-index: 10050;
+      background: #991b1b; border: 1px solid #fca5a5; color: #fff;
+      padding: 8px 12px; border-radius: 10px; font-size: 11px; font-weight: 700;
+      pointer-events: auto;
+    }
+    .go-stats {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0;
+    }
+    .stat-box {
+      background: #0b1220; border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px; padding: 10px;
+    }
+    .stat-box .lbl { font-size: 10px; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+    .stat-box .val { font-size: 22px; font-weight: 900; color: #fbbf24; }
+    .save-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .save-row input {
+      flex: 1; padding: 10px 12px; border-radius: 12px; border: 1px solid #334155;
+      background: #0b1220; color: #fff; font-size: 13px; font-weight: 700;
+    }
+    .save-row button {
+      padding: 10px 16px; border: none; border-radius: 12px;
+      background: #22c55e; color: #052e16; font-weight: 900; font-size: 13px; cursor: pointer;
+    }
+    .save-row button:disabled { opacity: 0.65; cursor: default; }
+
+    /* START SCREEN (PRUMO / Olhar 360°) */
+    #startScreen.overlay, #victoryScreen.overlay {
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+      background: rgba(13, 21, 32, 0.84);
+    }
+    .start-card-wrap {
+      position: relative;
+      width: 100%; max-width: 490px;
+      margin: auto; z-index: 10000;
+      pointer-events: auto;
+    }
+    .start-card {
+      width: 100%;
+      background: #132132;
+      border: 2px solid #8a7442;
+      border-radius: 18px;
+      padding: 18px 20px 16px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.68);
+      position: relative; z-index: 2;
+      pointer-events: auto;
+    }
+    .start-header {
+      display: grid;
+      grid-template-columns: minmax(66px, 86px) 1fr minmax(64px, 82px);
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .start-logo {
+      display: flex; align-items: center; justify-content: flex-start;
+      padding: 2px;
+    }
+    .start-logo svg, .start-mascot svg { max-width: 100%; height: auto; display: block; }
+    .start-title-col { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+    .dds-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px;
+      background: #1b2b3d; border: 1px solid #8a7442;
+      color: #f8e3a3; font-size: 11px; font-weight: 700;
+      margin-bottom: 6px; white-space: nowrap;
+    }
+    .start-title { font-size: 24px; font-weight: 900; line-height: 1.08; letter-spacing: -0.01em; margin-bottom: 0; }
+    .start-title .t-white { color: #ffffff; display: block; }
+    .start-title .t-amber { color: #f5b52e; display: block; }
+    .start-mascot { display: flex; align-items: flex-end; justify-content: flex-end; }
+
+    .start-instr-box {
+      background: #182839; border: 1px solid #334a62;
+      border-radius: 12px; padding: 11px 13px;
+      font-size: 12px; color: #dbe5ee; line-height: 1.46;
+      text-align: center; margin-bottom: 12px;
+    }
+    .start-instr-box strong { color: #ffffff; font-weight: 800; }
+
+    .field-label {
+      display: block; text-align: center;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #8ca0b5; margin-bottom: 5px;
+    }
+    .name-input-wrap {
+      display: flex; align-items: center; gap: 8px;
+      background: #0c1622; border: 1px solid #344a60;
+      border-radius: 10px; padding: 0 12px; margin-bottom: 11px;
+    }
+    .name-input-wrap input {
+      width: 100%; background: transparent; border: none; outline: none;
+      color: #f8fafc; font-size: 14px; font-weight: 700; padding: 10px 0;
+    }
+
+    .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 11px; }
+    .diff-btn {
+      padding: 10px; border-radius: 10px;
+      font-size: 12.5px; font-weight: 900; letter-spacing: 0.04em;
+      text-transform: uppercase; cursor: pointer;
+      touch-action: manipulation; pointer-events: auto;
+      background: #1a2b3e; border: 1px solid #384e66; color: #cbd5e1;
+    }
+    .diff-btn.active {
+      background: #e6951d; border: 1px solid #ffbe3b; color: #ffffff;
+      box-shadow: 0 4px 12px rgba(230, 149, 29, 0.35);
+    }
+
+    .cta-start {
+      width: 100%; position: relative;
+      display: flex; align-items: center; justify-content: center;
+      padding: 13px 38px; border: none; border-radius: 12px;
+      background: #ffbd2e; color: #121c27;
+      font-size: 15.5px; font-weight: 900; letter-spacing: 0.02em;
+      cursor: pointer; touch-action: manipulation; pointer-events: auto;
+      margin-bottom: 10px; box-shadow: 0 6px 18px rgba(255, 189, 46, 0.3);
+    }
+    .cta-start:active { transform: scale(0.985); }
+    .cta-start .cta-arrow { position: absolute; right: 15px; font-size: 19px; font-weight: 900; }
+
+    .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 11px; }
+    .toggle-pill {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      background: #1a2b3e; border: 1px solid #384e66;
+      border-radius: 10px; padding: 8px 6px;
+      color: #e2e8f0; font-size: 11px; font-weight: 700;
+      cursor: pointer; touch-action: manipulation; pointer-events: auto;
+      white-space: nowrap;
+    }
+    .toggle-pill.on { border-color: #22c55e; background: rgba(22, 163, 74, 0.16); }
+    .toggle-pill:active { transform: scale(0.97); }
+    .state-off { color: #f87171; font-weight: 900; }
+    .state-on { color: #4ade80; font-weight: 900; }
+
+    .start-lb-card {
+      background: #182839; border: 1px solid #334a62;
+      border-radius: 12px; padding: 10px 14px;
+      text-align: left; margin-bottom: 10px;
+    }
+    .start-lb-card h3 {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 900; text-transform: uppercase;
+      letter-spacing: 0.05em; color: #f5b52e; margin-bottom: 6px;
+    }
+    .start-lb-card .lb-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11.5px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+      color: #e2e8f0;
+    }
+    .start-lb-card .lb-row:last-child { border-bottom: none; }
+    .start-lb-card .lb-empty { font-size: 11.5px; color: #90a4b8; text-align: center; padding: 4px 0; }
+
+    .start-footer {
+      font-size: 10.5px; color: #90a4b8; text-align: center; margin: 0;
+    }
+
+    /* Decorative Pixel-Art Brazilian Railway Crossing Sign */
+    .rail-sign-deco {
+      position: absolute; right: -94px; bottom: 10px;
+      width: 96px; height: auto; pointer-events: none; z-index: 3;
+      filter: drop-shadow(0 8px 16px rgba(0,0,0,0.55));
+    }
+    @media (max-width: 710px) {
+      .start-card { padding: 14px 13px 12px; }
+      .start-header { grid-template-columns: minmax(52px, 68px) 1fr minmax(52px, 66px); gap: 6px; }
+      .start-title { font-size: 19px; }
+      .toggle-pill { font-size: 10px; padding: 8px 4px; }
+      .rail-sign-deco {
+        position: static; width: 58px; margin: 8px auto 0; display: block;
+      }
+    }
+
+    /* VICTORY / CONQUISTAS SCREEN */
+    .vic-card {
+      width: 100%; max-width: 455px; margin: auto;
+      background: #132132; border: 2px solid #eab308;
+      border-radius: 18px; padding: 18px 18px 14px; text-align: center;
+      box-shadow: 0 22px 55px rgba(0,0,0,0.72);
+    }
+    .vic-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px;
+      background: rgba(234, 179, 8, 0.16); border: 1px solid #eab308;
+      color: #fde047; font-size: 11px; font-weight: 900;
+      text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px;
+    }
+    .vic-hero-row {
+      display: grid;
+      grid-template-columns: 76px 1fr 76px;
+      align-items: center;
+      justify-items: center;
+      gap: 6px;
+      margin: 2px 0 8px;
+    }
+    .vic-card h2 {
+      font-size: 21px; font-weight: 900; color: #4ade80;
+      letter-spacing: 0.01em; margin-bottom: 6px;
+    }
+    .vic-phrase {
+      font-size: 14px; color: #e2e8f0; line-height: 1.45; margin-bottom: 12px;
+      background: #182839; border: 1px solid #334a62;
+      border-radius: 12px; padding: 10px 12px;
+    }
+    .vic-diff-badge {
+      display: inline-block; padding: 1px 8px; border-radius: 6px;
+      font-weight: 900; font-size: 13.5px; letter-spacing: 0.04em;
+      background: #f59e0b; color: #0f172a; margin-left: 2px;
+    }
+    .vic-diff-badge.hard {
+      background: #ef4444; color: #ffffff;
+    }
+    .vic-stats-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
+    }
+    .vic-card .stat-box {
+      background: #182839; border: 1px solid #334a62;
+      border-radius: 10px; padding: 8px;
+    }
+    .vic-card .stat-box .lbl { font-size: 9.5px; text-transform: uppercase; color: #94a3b8; font-weight: 800; }
+    .vic-card .stat-box .val { font-size: 19px; font-weight: 900; color: #f5b52e; margin-top: 2px; }
+    .vic-badges {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+      margin-bottom: 10px;
+    }
+    .ach-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #a7f3d0; font-size: 10.5px; font-weight: 800;
+    }
+    .ach-chip.gold {
+      background: rgba(250, 204, 21, 0.16); border-color: rgba(250, 204, 21, 0.55);
+      color: #fef08a;
+    }
+    .btn-share {
+      width: 100%; background: #10b981; border: none; color: #052e16;
+      border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 900;
+      cursor: pointer; touch-action: manipulation; pointer-events: auto;
+      margin-bottom: 8px;
+    }
+    .vic-actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
+    }
+    .vic-prumo-footer {
+      margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+
+    /* Phone held sideways (landscape, short viewport height): compact the UI so
+       it fits without overlapping or requiring heavy scrolling. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      .start-card, .vic-card { padding: 10px 14px 8px; }
+      .start-header { margin-bottom: 6px; }
+      .start-title { font-size: 16px; }
+      .dds-pill { margin-bottom: 3px; }
+      .start-instr-box { padding: 7px 10px; font-size: 11px; margin-bottom: 7px; }
+      .field-label { margin-bottom: 3px; }
+      .name-input-wrap { margin-bottom: 7px; }
+      .name-input-wrap input { padding: 7px 0; }
+      .diff-grid { margin-bottom: 7px; gap: 6px; }
+      .diff-btn { padding: 7px; font-size: 11px; }
+      .cta-start { padding: 10px 30px; margin-bottom: 6px; }
+      .toggle-row { margin-bottom: 7px; gap: 6px; }
+      .toggle-pill { padding: 6px 4px; font-size: 10px; }
+      .start-lb-card { padding: 7px 10px; margin-bottom: 6px; }
+      .start-lb-card .lb-row { padding: 2px 0; }
+      .start-footer { font-size: 9.5px; }
+      .rail-sign-deco { display: none; }
+      .vic-hero-row, .vic-stats-grid, .vic-badges { margin-bottom: 6px; }
+      .vic-phrase { padding: 8px 10px; margin-bottom: 8px; font-size: 12.5px; }
+      #hudTop, #hudBottom { padding-left: 8px; padding-right: 8px; }
+      #hudTop { padding-top: max(6px, env(safe-area-inset-top)); gap: 6px; }
+      #hudBottom { padding-bottom: max(8px, env(safe-area-inset-bottom)); gap: 8px; }
+      .hud-pill { padding: 4px 8px; font-size: 10px; gap: 5px; }
+      .hud-btn { padding: 4px 8px; font-size: 10px; }
+      .walk-btn { padding: 8px 14px; font-size: 12px; min-width: 90px; }
+      #levelBanner, #toastBanner { font-size: 12px; padding: 6px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <script>
+    // Ask the Claude Artifact shell to delegate motion-sensor access (gyroscope/
+    // accelerometer/magnetometer) to this page's frame. Without this, the browser's
+    // deviceorientation/devicemotion events never fire inside a published artifact,
+    // no matter what the game code does. Fire this once, as early as possible, and
+    // don't block rendering on it.
+    (function () {
+      if (!window.claude || typeof window.claude.use !== 'function') return;
+      window.claude.use('permissions').then(function (permissions) {
+        if (permissions && typeof permissions.request === 'function') {
+          permissions.request(['motion']).catch(function () {});
+        }
+      }).catch(function () {});
+    })();
+  </script>
+  <canvas id="gameCanvas"></canvas>
+  <div id="vrDivider"></div>
+  <div id="snow-splashes"></div>
+
+  <!-- Center Gaze Reticle -->
+  <div id="reticle">
+    <svg viewBox="0 0 72 72">
+      <circle cx="36" cy="36" r="28" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="5" />
+      <circle id="reticleRing" cx="36" cy="36" r="28" fill="none" stroke="#22c55e" stroke-width="5.5"
+        stroke-linecap="round" stroke-dasharray="175.93" stroke-dashoffset="175.93" />
+    </svg>
+    <div id="reticleDot"></div>
+    <div id="reticleLabel"></div>
+  </div>
+  <div id="vrRetL" class="vr-reticle"></div>
+  <div id="vrRetR" class="vr-reticle"></div>
+
+  <!-- HUD -->
+  <div id="hudTop">
+    <div class="hud-pill">
+      <span style="color:#fbbf24;">PTS <span id="hudScore">0</span></span>
+      <span>LV <span id="hudLevel">1</span></span>
+      <span>💨 <span id="hudDestroyed">0</span></span>
+      <span id="hudPhase">DIA</span>
+    </div>
+    <div style="display:flex; gap:6px; pointer-events:auto;">
+      <button id="btnMute" class="hud-btn" type="button">🔊 Som</button>
+      <button id="btnGyro" class="hud-btn" type="button">Giro: OFF</button>
+      <button id="btnVRHud" class="hud-btn" type="button">VR: OFF</button>
+      <button id="btnExit" class="hud-btn" type="button" style="border-color:#ef4444;color:#fecaca;">Sair</button>
+    </div>
+  </div>
+
+  <!-- Non-blocking Distraction Notification Toast -->
+  <div id="distractionToast" style="display:none;">
+    <div id="distIcon">💬</div>
+    <div id="distBody">
+      <div id="distHeader">
+        <span id="distSender">WhatsApp</span>
+        <span id="distTime">agora</span>
+      </div>
+      <div id="distMsg">Mensagem</div>
+    </div>
+    <div id="distCallActions">
+      <div class="call-dot ans">📞</div>
+      <div class="call-dot dec">✖</div>
+    </div>
+  </div>
+
+  <div id="hudBottom">
+    <button id="btnBack" class="walk-btn" type="button">▼ Trás</button>
+    <button id="btnForward" class="walk-btn" type="button">▲ Frente</button>
+  </div>
+
+  <div id="levelBanner">⚡ NÍVEL 2</div>
+  <div id="toastBanner">+50 BÔNUS</div>
+
+  <!-- START SCREEN (PRUMO / OLHAR 360°) -->
+  <div id="startScreen" class="overlay">
+    <div class="start-card-wrap">
+      <div class="start-card">
+        <div class="start-header">
+          <div class="start-logo" aria-label="PRUMO">
+            <svg viewBox="0 0 110 88" width="82" height="66" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 6 L38 6 L60 34 L38 62 L12 62 L34 34 Z" fill="#ffffff"/>
+              <path d="M46 6 L72 6 L94 34 L72 62 L46 62 L68 34 Z" fill="#ffffff"/>
+              <text x="55" y="82" text-anchor="middle" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="20" letter-spacing="1.6">PRUMO</text>
+            </svg>
+          </div>
+          <div class="start-title-col">
+            <div class="dds-pill">
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+                <path d="M12 2L1 21h22L12 2z" fill="#facc15"/>
+                <rect x="11" y="9" width="2" height="6" fill="#1e293b"/>
+                <rect x="11" y="16.5" width="2" height="2" fill="#1e293b"/>
+              </svg>
+              <span>DDS ferroviário</span>
+            </div>
+            <h1 class="start-title">
+              <span class="t-white">Olhar 360°:</span>
+              <span class="t-amber">Trilhos Infinitos</span>
+            </h1>
+          </div>
+          <div class="start-mascot" aria-hidden="true">
+            <svg viewBox="0 0 28 32" width="76" height="86" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+              <rect x="10" y="1" width="10" height="1" fill="#111820"/>
+              <rect x="8" y="2" width="14" height="1" fill="#111820"/>
+              <rect x="7" y="3" width="16" height="5" fill="#111820"/>
+              <rect x="10" y="2" width="10" height="1" fill="#f8fafc"/>
+              <rect x="8" y="3" width="14" height="4" fill="#f8fafc"/>
+              <rect x="8" y="3" width="3" height="4" fill="#cbd5e1"/>
+              <rect x="6" y="7" width="18" height="2" fill="#111820"/>
+              <rect x="7" y="7" width="16" height="1" fill="#e2e8f0"/>
+              <!-- Red N on Hard Hat -->
+              <rect x="13" y="3" width="1" height="4" fill="#dc2626"/>
+              <rect x="16" y="3" width="1" height="4" fill="#dc2626"/>
+              <rect x="14" y="4" width="1" height="1" fill="#dc2626"/>
+              <rect x="15" y="5" width="1" height="1" fill="#dc2626"/>
+              <!-- Face & Hair -->
+              <rect x="8" y="9" width="14" height="7" fill="#111820"/>
+              <rect x="9" y="9" width="12" height="2" fill="#4a2c1a"/>
+              <rect x="9" y="10" width="2" height="3" fill="#4a2c1a"/>
+              <rect x="19" y="10" width="2" height="3" fill="#4a2c1a"/>
+              <rect x="10" y="10" width="10" height="6" fill="#f4c29f"/>
+              <!-- Safety Glasses -->
+              <rect x="10" y="11" width="4" height="3" fill="#111820"/>
+              <rect x="16" y="11" width="4" height="3" fill="#111820"/>
+              <rect x="14" y="12" width="2" height="1" fill="#111820"/>
+              <rect x="11" y="12" width="2" height="1" fill="#e0f2fe"/>
+              <rect x="17" y="12" width="2" height="1" fill="#e0f2fe"/>
+              <!-- Friendly Smile -->
+              <rect x="13" y="14" width="4" height="1" fill="#ffffff"/>
+              <rect x="12" y="15" width="6" height="1" fill="#7c2d12"/>
+              <rect x="13" y="16" width="4" height="2" fill="#f4c29f"/>
+              <!-- High-Vis Orange Shirt + Reflective Stripes -->
+              <rect x="8" y="18" width="14" height="14" fill="#111820"/>
+              <rect x="9" y="19" width="12" height="12" fill="#f97316"/>
+              <rect x="11" y="19" width="2" height="12" fill="#cbd5e1"/>
+              <rect x="17" y="19" width="2" height="12" fill="#cbd5e1"/>
+              <rect x="9" y="25" width="12" height="2" fill="#cbd5e1"/>
+              <rect x="9" y="26" width="12" height="1" fill="#94a3b8"/>
+              <!-- Right Hand Thumbs Up -->
+              <rect x="3" y="15" width="5" height="9" fill="#111820"/>
+              <rect x="4" y="16" width="3" height="7" fill="#f4c29f"/>
+              <rect x="4" y="15" width="2" height="2" fill="#f4c29f"/>
+              <rect x="3" y="20" width="6" height="6" fill="#111820"/>
+              <rect x="4" y="21" width="5" height="4" fill="#f97316"/>
+              <!-- Left Arm -->
+              <rect x="21" y="19" width="4" height="11" fill="#111820"/>
+              <rect x="21" y="20" width="3" height="9" fill="#f97316"/>
+              <rect x="21" y="25" width="3" height="2" fill="#cbd5e1"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="start-instr-box">
+          Oriente-se apenas pela <strong>visão 360°</strong> e pela <strong>audição estéreo</strong>.<br />
+          Olhe para os trens para desintegrá-los e em cobras/escorpiões por bônus.<br />
+          Chegue ao <strong>nível 10</strong> em segurança!
+        </div>
+
+        <label class="field-label" for="startPlayerName">NOME DO JOGADOR</label>
+        <div class="name-input-wrap">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="#94a3b8" aria-hidden="true">
+            <path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v3H6v-3H3v-2h3V8h2v3h3v2zm4.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4-3c-.83 0-1.5-.67-1.5-1.5S18.67 9 19.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+          </svg>
+          <input id="startPlayerName" type="text" maxlength="12" value="TST" placeholder="TST" />
+        </div>
+
+        <span class="field-label">DIFICULDADE</span>
+        <div class="diff-grid">
+          <button id="btnDiffNormal" class="diff-btn active" type="button">NORMAL</button>
+          <button id="btnDiffHard" class="diff-btn" type="button">DIFÍCIL</button>
+        </div>
+
+        <button id="btnStart" class="cta-start" type="button">
+          <span>INICIAR OLHAR 360°</span>
+          <span class="cta-arrow">→</span>
+        </button>
+
+        <div class="toggle-row">
+          <button id="btnVR" class="toggle-pill" type="button">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="#94a3b8" aria-hidden="true">
+              <path d="M20.74 6H3.21C2.55 6 2 6.55 2 7.21v9.58C2 17.45 2.55 18 3.21 18h4.52l2.14-3.2c.44-.66 1.42-.66 1.86 0L13.87 18h6.87c.66 0 1.21-.55 1.21-1.21V7.21C21.95 6.55 21.4 6 20.74 6zM7.5 13.5c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm9 0c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
+            </svg>
+            <span>Modo VR Cardboard: <span id="vrStateSpan" class="state-off">OFF</span></span>
+          </button>
+          <button id="btnGyroStart" class="toggle-pill" type="button">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#94a3b8" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <polygon points="16,8 13.5,13.5 8,16 10.5,10.5" fill="#94a3b8" stroke="none"/>
+            </svg>
+            <span>Olhar 360°: <span id="gyroStateSpan" class="state-off">OFF</span></span>
+          </button>
+        </div>
+
+        <div class="start-lb-card">
+          <h3><span>🏆</span><span>TOP 5 RANKING</span></h3>
+          <div id="startLB"></div>
+        </div>
+
+        <p class="start-footer">Feito por João Vitor da Vitória (JVV / joaovitordavit)</p>
+        <div id="cdnError" class="error-inline">
+          Erro ao carregar Three.js (CDN). Verifique sua conexão com a internet e recarregue a página.
+        </div>
+      </div>
+
+      <!-- Decorative Brazilian Pixel-Art Railway Crossing Sign -->
+      <svg class="rail-sign-deco" viewBox="0 0 120 260" shape-rendering="crispEdges" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <rect x="52" y="10" width="16" height="250" fill="#7c3f1d"/>
+        <rect x="54" y="10" width="4" height="250" fill="#9a5428"/>
+        <rect x="64" y="10" width="4" height="250" fill="#5c2d13"/>
+        <g transform="rotate(45 60 56)">
+          <rect x="12" y="45" width="96" height="22" fill="#ffffff" stroke="#111820" stroke-width="4"/>
+          <text x="60" y="61" text-anchor="middle" fill="#111820" font-family="Arial, sans-serif" font-weight="900" font-size="11">CRUZAMENTO</text>
+        </g>
+        <g transform="rotate(-45 60 56)">
+          <rect x="12" y="45" width="96" height="22" fill="#ffffff" stroke="#111820" stroke-width="4"/>
+          <text x="36" y="60" text-anchor="middle" fill="#111820" font-family="Arial, sans-serif" font-weight="900" font-size="10">VIA</text>
+          <text x="82" y="60" text-anchor="middle" fill="#111820" font-family="Arial, sans-serif" font-weight="900" font-size="10">FÉRREA</text>
+        </g>
+        <rect x="36" y="96" width="48" height="34" fill="#111820" stroke="#facc15" stroke-width="3"/>
+        <text x="60" y="111" text-anchor="middle" fill="#facc15" font-family="Arial, sans-serif" font-weight="900" font-size="13">1</text>
+        <text x="60" y="124" text-anchor="middle" fill="#facc15" font-family="Arial, sans-serif" font-weight="900" font-size="10">LINHA</text>
+        <rect x="26" y="138" width="68" height="44" fill="#111820" stroke="#facc15" stroke-width="3"/>
+        <text x="60" y="152" text-anchor="middle" fill="#facc15" font-family="Arial, sans-serif" font-weight="900" font-size="11">PARE</text>
+        <text x="60" y="165" text-anchor="middle" fill="#facc15" font-family="Arial, sans-serif" font-weight="900" font-size="11">OLHE</text>
+        <text x="60" y="178" text-anchor="middle" fill="#facc15" font-family="Arial, sans-serif" font-weight="900" font-size="11">ESCUTE</text>
+        <polygon points="44,190 76,190 92,206 92,232 76,248 44,248 28,232 28,206" fill="#dc2626" stroke="#111820" stroke-width="3"/>
+        <polygon points="46,194 74,194 88,208 88,230 74,244 46,244 32,230 32,208" fill="none" stroke="#ffffff" stroke-width="3"/>
+        <text x="60" y="225" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="16">PARE</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameOverScreen" class="overlay" style="display:none;">
+    <div class="card" style="border-color:#ef4444;">
+      <div class="badge" style="color:#fca5a5;border-color:#ef4444;background:rgba(239,68,68,0.18);">🚨 ATROPELAMENTO</div>
+      <h1 style="color:#ef4444;">Fim de Jogo</h1>
+      <div class="go-stats">
+        <div class="stat-box"><div class="lbl">Pontuação</div><div class="val" id="goScore">0</div></div>
+        <div class="stat-box"><div class="lbl">Nível</div><div class="val" id="goLevel">1</div></div>
+      </div>
+      <div class="save-row">
+        <input id="playerName" type="text" maxlength="12" placeholder="Seu nome (ex: TST)" value="TST" />
+        <button id="btnSave" type="button">Salvar</button>
+      </div>
+      <button id="btnRestart" class="btn-primary" type="button">JOGAR NOVAMENTE</button>
+      <div class="leaderboard">
+        <h3>🏆 Top 5 Ranking</h3>
+        <div id="goLB"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY / CONQUISTAS SCREEN (LEVEL 10) -->
+  <div id="victoryScreen" class="overlay" style="display:none;">
+    <div class="vic-card">
+      <div class="vic-pill">🏆 CONQUISTAS DESBLOQUEADAS</div>
+
+      <!-- Custom 8-bit Trophy Model + Side Mini Trophies + Mascot -->
+      <div class="vic-hero-row">
+        <!-- 8-bit Golden Trophy -->
+        <svg viewBox="0 0 24 24" width="66" height="66" shape-rendering="crispEdges" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <rect x="6" y="2" width="12" height="2" fill="#111820"/>
+          <rect x="5" y="4" width="14" height="7" fill="#111820"/>
+          <rect x="2" y="4" width="4" height="5" fill="#111820"/>
+          <rect x="18" y="4" width="4" height="5" fill="#111820"/>
+          <rect x="3" y="5" width="2" height="3" fill="#eab308"/>
+          <rect x="19" y="5" width="2" height="3" fill="#eab308"/>
+          <rect x="6" y="3" width="12" height="8" fill="#facc15"/>
+          <rect x="7" y="4" width="2" height="6" fill="#fef08a"/>
+          <rect x="15" y="4" width="2" height="6" fill="#ca8a04"/>
+          <rect x="7" y="11" width="10" height="2" fill="#111820"/>
+          <rect x="8" y="11" width="8" height="1" fill="#eab308"/>
+          <rect x="9" y="13" width="6" height="4" fill="#111820"/>
+          <rect x="10" y="13" width="4" height="4" fill="#eab308"/>
+          <rect x="11" y="13" width="1" height="4" fill="#fef08a"/>
+          <rect x="7" y="17" width="10" height="2" fill="#111820"/>
+          <rect x="8" y="17" width="8" height="1" fill="#facc15"/>
+          <rect x="5" y="19" width="14" height="4" fill="#111820"/>
+          <rect x="6" y="20" width="12" height="2" fill="#7c2d12"/>
+          <rect x="8" y="20" width="8" height="1" fill="#eab308"/>
+        </svg>
+
+        <div style="text-align:center;">
+          <div style="font-size:20px; line-height:1.1; margin-bottom:2px;">🏆⭐🏆</div>
+          <h2>MISSÃO CONCLUÍDA!</h2>
+        </div>
+
+        <!-- 8-bit Mascot inside Achievement Screen -->
+        <svg viewBox="0 0 28 32" width="66" height="75" shape-rendering="crispEdges" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="1" width="10" height="1" fill="#111820"/>
+          <rect x="8" y="2" width="14" height="1" fill="#111820"/>
+          <rect x="7" y="3" width="16" height="5" fill="#111820"/>
+          <rect x="10" y="2" width="10" height="1" fill="#f8fafc"/>
+          <rect x="8" y="3" width="14" height="4" fill="#f8fafc"/>
+          <rect x="8" y="3" width="3" height="4" fill="#cbd5e1"/>
+          <rect x="6" y="7" width="18" height="2" fill="#111820"/>
+          <rect x="7" y="7" width="16" height="1" fill="#e2e8f0"/>
+          <rect x="13" y="3" width="1" height="4" fill="#dc2626"/>
+          <rect x="16" y="3" width="1" height="4" fill="#dc2626"/>
+          <rect x="14" y="4" width="1" height="1" fill="#dc2626"/>
+          <rect x="15" y="5" width="1" height="1" fill="#dc2626"/>
+          <rect x="8" y="9" width="14" height="7" fill="#111820"/>
+          <rect x="9" y="9" width="12" height="2" fill="#4a2c1a"/>
+          <rect x="9" y="10" width="2" height="3" fill="#4a2c1a"/>
+          <rect x="19" y="10" width="2" height="3" fill="#4a2c1a"/>
+          <rect x="10" y="10" width="10" height="6" fill="#f4c29f"/>
+          <rect x="10" y="11" width="4" height="3" fill="#111820"/>
+          <rect x="16" y="11" width="4" height="3" fill="#111820"/>
+          <rect x="14" y="12" width="2" height="1" fill="#111820"/>
+          <rect x="11" y="12" width="2" height="1" fill="#e0f2fe"/>
+          <rect x="17" y="12" width="2" height="1" fill="#e0f2fe"/>
+          <rect x="13" y="14" width="4" height="1" fill="#ffffff"/>
+          <rect x="12" y="15" width="6" height="1" fill="#7c2d12"/>
+          <rect x="13" y="16" width="4" height="2" fill="#f4c29f"/>
+          <rect x="8" y="18" width="14" height="14" fill="#111820"/>
+          <rect x="9" y="19" width="12" height="12" fill="#f97316"/>
+          <rect x="11" y="19" width="2" height="12" fill="#cbd5e1"/>
+          <rect x="17" y="19" width="2" height="12" fill="#cbd5e1"/>
+          <rect x="9" y="25" width="12" height="2" fill="#cbd5e1"/>
+          <rect x="9" y="26" width="12" height="1" fill="#94a3b8"/>
+          <rect x="3" y="15" width="5" height="9" fill="#111820"/>
+          <rect x="4" y="16" width="3" height="7" fill="#f4c29f"/>
+          <rect x="4" y="15" width="2" height="2" fill="#f4c29f"/>
+          <rect x="3" y="20" width="6" height="6" fill="#111820"/>
+          <rect x="4" y="21" width="5" height="4" fill="#f97316"/>
+          <rect x="21" y="19" width="4" height="11" fill="#111820"/>
+          <rect x="21" y="20" width="3" height="9" fill="#f97316"/>
+          <rect x="21" y="25" width="3" height="2" fill="#cbd5e1"/>
+        </svg>
+      </div>
+
+      <p class="vic-phrase">
+        Você chegou a salvo na dificuldade <span id="vicDiffBadge" class="vic-diff-badge">NORMAL</span>
+      </p>
+
+      <div class="vic-stats-grid">
+        <div class="stat-box"><div class="lbl">Pontuação Final</div><div class="val" id="vicScore">0</div></div>
+        <div class="stat-box"><div class="lbl">Nível Alcançado</div><div class="val" id="vicLevel">10</div></div>
+        <div class="stat-box"><div class="lbl">Trens Desintegrados</div><div class="val" id="vicDestroyed">0</div></div>
+        <div class="stat-box"><div class="lbl">Cobras/Escorpiões Sinalizados</div><div class="val" id="vicCritters">0</div></div>
+      </div>
+
+      <div id="vicBadges" class="vic-badges"></div>
+
+      <div class="start-lb-card" style="margin-bottom:10px;">
+        <h3><span>🏆</span><span>TOP 5 RANKING</span></h3>
+        <div id="vicLB"></div>
+      </div>
+
+      <button id="btnShareVictory" class="btn-share" type="button">📤 Compartilhar conquista</button>
+      <div id="shareFeedback" style="display:none; font-size:11px; color:#4ade80; min-height:14px; margin-bottom:6px;">Conquista copiada!</div>
+      <div class="vic-actions">
+        <button id="btnRestartVictory" class="cta-start" style="margin:0; padding:11px; font-size:13.5px;" type="button">Recomeçar</button>
+        <button id="btnVictoryMenu" class="btn-secondary" style="margin:0; padding:11px; font-size:13.5px;" type="button">Menu Inicial</button>
+      </div>
+
+      <div class="vic-prumo-footer">
+        <svg viewBox="0 0 110 88" width="80" height="64" xmlns="http://www.w3.org/2000/svg" aria-label="PRUMO">
+          <path d="M12 6 L38 6 L60 34 L38 62 L12 62 L34 34 Z" fill="#ffffff"/>
+          <path d="M46 6 L72 6 L94 34 L72 62 L46 62 L68 34 Z" fill="#ffffff"/>
+          <text x="55" y="82" text-anchor="middle" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="20" letter-spacing="1.6">PRUMO</text>
+        </svg>
+        <p class="start-footer">Feito por João Vitor da Vitória (JVV / joaovitordavit)</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="runtimeError"></div>
+
+  <script>
+    // Visible runtime error banner
+    window.addEventListener('error', function (ev) {
+      var el = document.getElementById('runtimeError');
+      if (el) {
+        el.textContent = 'Erro JS: ' + (ev.message || 'Erro desconhecido');
+        el.style.display = 'block';
+      }
+    });
+
+    (function () {
+      'use strict';
+
+      // Constants
+      var TRACK_SPACING = 8.4;
+      var RAIL_TOP_Y = 0.45;
+      var EYE_HEIGHT = 1.70;
+      var WALK_SPEED = 3.0;
+      var GAUGE = 1.435;
+      var TRACK_POOL_COUNT = 7;
+      var STARE_TRAIN_SEC = 1.5;
+      var STARE_CRITTER_SEC = 1.5;
+      var RING_CIRC = 2 * Math.PI * 28;
+      var MAX_DUST = 150;
+      var MAX_RAIN = 350;
+      var LB_KEY = 'desafio360_trilhos_top5_v1';
+
+      // DOM refs
+      var canvas = document.getElementById('gameCanvas');
+      var startScreen = document.getElementById('startScreen');
+      var gameOverScreen = document.getElementById('gameOverScreen');
+      var victoryScreen = document.getElementById('victoryScreen');
+      var snowSplashesEl = document.getElementById('snow-splashes');
+      var hudTop = document.getElementById('hudTop');
+      var hudBottom = document.getElementById('hudBottom');
+      var hudPhase = document.getElementById('hudPhase');
+      var vrDivider = document.getElementById('vrDivider');
+      var reticle = document.getElementById('reticle');
+      var reticleRing = document.getElementById('reticleRing');
+      var reticleLabel = document.getElementById('reticleLabel');
+      var vrRetL = document.getElementById('vrRetL');
+      var vrRetR = document.getElementById('vrRetR');
+      var levelBanner = document.getElementById('levelBanner');
+      var toastBanner = document.getElementById('toastBanner');
+      var distractionToast = document.getElementById('distractionToast');
+      var distIcon = document.getElementById('distIcon');
+      var distSender = document.getElementById('distSender');
+      var distMsg = document.getElementById('distMsg');
+      var distTime = document.getElementById('distTime');
+      var distCallActions = document.getElementById('distCallActions');
+      var btnStart = document.getElementById('btnStart');
+      var btnDiffNormal = document.getElementById('btnDiffNormal');
+      var btnDiffHard = document.getElementById('btnDiffHard');
+      var btnVR = document.getElementById('btnVR');
+      var vrStateSpan = document.getElementById('vrStateSpan');
+      var btnVRHud = document.getElementById('btnVRHud');
+      var btnMute = document.getElementById('btnMute');
+      var btnGyro = document.getElementById('btnGyro');
+      var btnGyroStart = document.getElementById('btnGyroStart');
+      var gyroStateSpan = document.getElementById('gyroStateSpan');
+      var btnExit = document.getElementById('btnExit');
+      var btnForward = document.getElementById('btnForward');
+      var btnBack = document.getElementById('btnBack');
+      var btnRestart = document.getElementById('btnRestart');
+      var btnSave = document.getElementById('btnSave');
+      var btnShareVictory = document.getElementById('btnShareVictory');
+      var btnRestartVictory = document.getElementById('btnRestartVictory');
+      var btnVictoryMenu = document.getElementById('btnVictoryMenu');
+      var shareFeedback = document.getElementById('shareFeedback');
+      var startPlayerNameInput = document.getElementById('startPlayerName');
+      var playerNameInput = document.getElementById('playerName');
+      var cdnError = document.getElementById('cdnError');
+
+      function escHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (ch) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+        });
+      }
+
+      // Leaderboard helpers
+      function loadLB() {
+        try {
+          var raw = localStorage.getItem(LB_KEY);
+          var list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list : [];
+        } catch (e) {
+          return [];
+        }
+      }
+      function saveLB(name, pts, lv) {
+        try {
+          var list = loadLB();
+          list.push({ name: (name || 'TST').trim().slice(0, 12).toUpperCase(), score: pts, level: lv });
+          list.sort(function (a, b) { return b.score - a.score; });
+          localStorage.setItem(LB_KEY, JSON.stringify(list.slice(0, 5)));
+        } catch (e) {}
+      }
+      function renderLB(targetId) {
+        var el = document.getElementById(targetId);
+        if (!el) return;
+        var list = loadLB();
+        if (!list.length) {
+          el.innerHTML = '<div class="lb-empty">Nenhum recorde salvo ainda.</div>';
+          return;
+        }
+        el.innerHTML = list.map(function (item, idx) {
+          return '<div class="lb-row"><span>' + (idx + 1) + '. ' + escHtml(item.name) + ' (LV ' + item.level + ')</span><strong style="color:#fbbf24;">' + item.score + ' pts</strong></div>';
+        }).join('');
+      }
+      renderLB('startLB');
+
+      // Verify Three.js loaded
+      if (typeof THREE === 'undefined') {
+        cdnError.style.display = 'block';
+        btnStart.disabled = true;
+        btnStart.style.opacity = '0.5';
+        return;
+      }
+
+      // Game State
+      var gameState = 'menu'; // 'menu' | 'playing' | 'gameover' | 'victory'
+      var playing = false;
+      var startingLock = false;
+      var selectedDifficulty = 'normal';
+      var vrMode = false;
+      var gyroOn = false;
+      var gyroData = null;
+      var baseAlpha = null;
+      var gyroStatus = null; // null | 'denied' | 'unsupported' | 'error'
+      var gyroWatchdogId = null;
+      var isMuted = false;
+      var score = 0;
+      var level = 1;
+      var destroyed = 0;
+      var crittersNeutralized = 0;
+      var scenarioPhase = 'day'; // 'day' | 'rain' | 'snow' | 'meteor' | 'sunny'
+      var graceTimer = 0;
+      var snowSplashTimer = 2.4;
+      var walkDir = 0;
+      var walkKeys = { f: false, b: false };
+      var yaw = 0;
+      var pitch = 0;
+      var dragging = false;
+      var lastX = 0;
+      var lastY = 0;
+      var playerPos = { x: 0, z: 3.5 };
+      var walkPhase = 0;
+      var footTimer = 0;
+      var trainSpawnTimer = 1.6;
+      var critterSpawnTimer = 3.0;
+      var birdTimer = 2.0;
+      var distractionTimer = 7.5;
+      var distractionHideTimeout = null;
+      var distractionActive = false;
+
+      // Audio (Real Web Audio API + Stereo Spatial Panning)
+      var audioCtx = null;
+      var masterGain = null;
+      var rainGainNode = null;
+      var rainSrcNode = null;
+
+      // Retro 8-bit Arcade Chiptune Music State (~138 BPM, zero external files)
+      var musicGainNode = null;
+      var musicNoiseBuffer = null;
+      var musicTimerId = null;
+      var musicStep = 0;
+      var musicPlaying = false;
+      var MUSIC_BPM = 138;
+      var ARCADE_MELODY = [
+        72, 0, 76, 79, 84, 0, 79, 76,
+        74, 0, 79, 83, 79, 0, 74, 71,
+        69, 0, 72, 76, 81, 0, 76, 72,
+        77, 0, 76, 74, 72, 0, 74, 79,
+        76, 79, 84, 0, 81, 79, 76, 0,
+        74, 77, 81, 0, 79, 76, 74, 0,
+        72, 74, 76, 79, 81, 0, 83, 0,
+        84, 0, 79, 0, 76, 74, 72, 0
+      ];
+      var ARCADE_BASS = [
+        48, 0, 55, 0, 48, 0, 55, 0,
+        43, 0, 50, 0, 43, 0, 50, 0,
+        45, 0, 52, 0, 45, 0, 52, 0,
+        41, 0, 48, 0, 43, 0, 50, 0,
+        48, 0, 55, 0, 48, 0, 52, 0,
+        41, 0, 48, 0, 43, 0, 50, 0,
+        45, 0, 52, 0, 41, 0, 48, 0,
+        48, 0, 55, 0, 48, 0, 43, 0
+      ];
+
+      function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      function initAudio() {
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = isMuted ? 0 : 1.0;
+            masterGain.connect(audioCtx.destination);
+
+            musicGainNode = audioCtx.createGain();
+            musicGainNode.gain.value = 0.08;
+            musicGainNode.connect(masterGain);
+
+            var nbLen = Math.floor(audioCtx.sampleRate * 0.12);
+            musicNoiseBuffer = audioCtx.createBuffer(1, nbLen, audioCtx.sampleRate);
+            var nbData = musicNoiseBuffer.getChannelData(0);
+            for (var i = 0; i < nbLen; i++) {
+              nbData[i] = Math.random() * 2 - 1;
+            }
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+          }
+        } catch (err) {
+          console.warn('Audio init warning:', err);
+        }
+      }
+
+      function triggerMusicNote(freq, type, dur, peak) {
+        if (!audioCtx || !musicGainNode || isMuted) return;
+        try {
+          var now = audioCtx.currentTime;
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(peak, now + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(g);
+          g.connect(musicGainNode);
+          osc.onended = function () { osc.disconnect(); g.disconnect(); };
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        } catch (e) {}
+      }
+
+      function triggerMusicPerc(isSnare) {
+        if (!audioCtx || !musicGainNode || !musicNoiseBuffer || isMuted) return;
+        try {
+          var now = audioCtx.currentTime;
+          var src = audioCtx.createBufferSource();
+          src.buffer = musicNoiseBuffer;
+          var filt = audioCtx.createBiquadFilter();
+          filt.type = isSnare ? 'bandpass' : 'highpass';
+          filt.frequency.value = isSnare ? 1900 : 6200;
+          var g = audioCtx.createGain();
+          var dur = isSnare ? 0.095 : 0.035;
+          var peak = isSnare ? 0.28 : 0.14;
+          g.gain.setValueAtTime(peak, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          src.connect(filt);
+          filt.connect(g);
+          g.connect(musicGainNode);
+          src.onended = function () { src.disconnect(); filt.disconnect(); g.disconnect(); };
+          src.start(now);
+          src.stop(now + dur + 0.01);
+        } catch (e) {}
+      }
+
+      function stepArcadeMusic() {
+        if (!musicPlaying || !audioCtx || isMuted) return;
+        var idx = musicStep % ARCADE_MELODY.length;
+        var melNote = ARCADE_MELODY[idx];
+        var bassNote = ARCADE_BASS[idx];
+
+        if (melNote > 0) {
+          triggerMusicNote(midiToFreq(melNote), 'square', 0.16, 0.38);
+        }
+        if (bassNote > 0) {
+          triggerMusicNote(midiToFreq(bassNote), 'triangle', 0.19, 0.55);
+        }
+        var beatPos = idx % 8;
+        if (beatPos === 2 || beatPos === 6) {
+          triggerMusicPerc(true);
+        } else if (beatPos % 2 === 1) {
+          triggerMusicPerc(false);
+        }
+        musicStep = (musicStep + 1) % ARCADE_MELODY.length;
+      }
+
+      function startArcadeMusic() {
+        stopArcadeMusic();
+        initAudio();
+        musicPlaying = true;
+        musicStep = 0;
+        var eighthMs = Math.round((60 / MUSIC_BPM / 2) * 1000);
+        musicTimerId = setInterval(stepArcadeMusic, eighthMs);
+      }
+
+      function stopArcadeMusic() {
+        musicPlaying = false;
+        if (musicTimerId !== null) {
+          clearInterval(musicTimerId);
+          musicTimerId = null;
+        }
+      }
+
+      function unlockAudioOnce() {
+        initAudio();
+        window.removeEventListener('pointerdown', unlockAudioOnce, true);
+        window.removeEventListener('touchend', unlockAudioOnce, true);
+      }
+      window.addEventListener('pointerdown', unlockAudioOnce, true);
+      window.addEventListener('touchend', unlockAudioOnce, true);
+
+      function toggleMute() {
+        isMuted = !isMuted;
+        btnMute.textContent = isMuted ? '🔇 Mudo' : '🔊 Som';
+        if (masterGain && audioCtx) {
+          masterGain.gain.setTargetAtTime(isMuted ? 0 : 1.0, audioCtx.currentTime, 0.04);
+        }
+      }
+
+      var _camRight = new THREE.Vector3();
+      var _audioToTarget = new THREE.Vector3();
+      function computeStereoPan(worldPos) {
+        _audioToTarget.copy(worldPos).sub(camera.position);
+        var dist = _audioToTarget.length();
+        if (dist < 0.001) return { pan: 0, dist: 0 };
+        _audioToTarget.divideScalar(dist);
+        _camRight.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+        var pan = Math.max(-1, Math.min(1, _audioToTarget.dot(_camRight)));
+        return { pan: pan, dist: dist };
+      }
+
+      function playHorn(worldPos, urgent) {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+          var sp = computeStereoPan(worldPos);
+          var distAtten = Math.max(0.18, Math.min(1.0, 1.0 - (sp.dist / 85.0)));
+          var peak = (urgent ? 0.42 : 0.34) * distAtten;
+          var now = audioCtx.currentTime;
+
+          var filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 1450;
+          filter.Q.value = 1.2;
+
+          var outGain = audioCtx.createGain();
+          outGain.gain.setValueAtTime(0.0001, now);
+          outGain.gain.linearRampToValueAtTime(peak, now + 0.06);
+          outGain.gain.setValueAtTime(peak * 0.92, now + 0.78);
+          outGain.gain.linearRampToValueAtTime(0.0001, now + 0.88);
+          outGain.gain.setValueAtTime(0.0001, now + 1.05);
+          outGain.gain.linearRampToValueAtTime(peak * 1.05, now + 1.11);
+          outGain.gain.setValueAtTime(peak * 0.9, now + 1.72);
+          outGain.gain.linearRampToValueAtTime(0.0001, now + 1.85);
+
+          var panNode = null;
+          if (audioCtx.createStereoPanner) {
+            panNode = audioCtx.createStereoPanner();
+            panNode.pan.setValueAtTime(sp.pan, now);
+            filter.connect(outGain);
+            outGain.connect(panNode);
+            panNode.connect(masterGain);
+          } else {
+            filter.connect(outGain);
+            outGain.connect(masterGain);
+          }
+
+          var freqs = [220, 277.18, 329.63];
+          var endedCount = 0;
+          freqs.forEach(function (f, i) {
+            var osc = audioCtx.createOscillator();
+            osc.type = i === 0 ? 'sawtooth' : (i === 1 ? 'sawtooth' : 'triangle');
+            osc.frequency.setValueAtTime(f * (i === 1 ? 1.004 : 1.0), now);
+            osc.connect(filter);
+            osc.onended = function () {
+              osc.disconnect();
+              endedCount++;
+              if (endedCount === freqs.length) {
+                filter.disconnect();
+                outGain.disconnect();
+                if (panNode) panNode.disconnect();
+              }
+            };
+            osc.start(now);
+            osc.stop(now + 1.9);
+          });
+        } catch (err) {
+          console.warn('Horn audio error:', err);
+        }
+      }
+
+      function playRailRumble(worldPos) {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          var sp = computeStereoPan(worldPos);
+          if (sp.dist > 24) return;
+          var vol = Math.max(0.01, (1 - sp.dist / 24) * 0.08);
+          var now = audioCtx.currentTime;
+          var dur = 0.14;
+          var buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+          var d = buf.getChannelData(0);
+          for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.45));
+          var src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          var bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 180;
+          var g = audioCtx.createGain();
+          g.gain.setValueAtTime(vol, now);
+          src.connect(bp); bp.connect(g);
+          if (audioCtx.createStereoPanner) {
+            var p = audioCtx.createStereoPanner();
+            p.pan.value = sp.pan;
+            g.connect(p); p.connect(masterGain);
+            src.onended = function () { src.disconnect(); bp.disconnect(); g.disconnect(); p.disconnect(); };
+          } else {
+            g.connect(masterGain);
+            src.onended = function () { src.disconnect(); bp.disconnect(); g.disconnect(); };
+          }
+          src.start(now);
+        } catch (err) {
+          console.warn('Rumble error:', err);
+        }
+      }
+
+      function setRainAmbience(active) {
+        if (!audioCtx || !masterGain) return;
+        try {
+          if (active && !rainSrcNode) {
+            var bufLen = audioCtx.sampleRate * 2;
+            var buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+            var data = buf.getChannelData(0);
+            for (var i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+            var src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            var lp = audioCtx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 1100;
+            var g = audioCtx.createGain();
+            g.gain.value = 0.001;
+            src.connect(lp); lp.connect(g); g.connect(masterGain);
+            src.start();
+            rainSrcNode = src;
+            rainGainNode = g;
+          }
+          if (rainGainNode) {
+            rainGainNode.gain.setTargetAtTime(active ? 0.032 : 0.0001, audioCtx.currentTime, 0.35);
+          }
+        } catch (err) {
+          console.warn('Rain ambience error:', err);
+        }
+      }
+
+      function playVictoryChime() {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          var now = audioCtx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, idx) {
+            var osc = audioCtx.createOscillator();
+            var g = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+            var t0 = now + idx * 0.14;
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+            osc.connect(g); g.connect(masterGain);
+            osc.onended = function () { osc.disconnect(); g.disconnect(); };
+            osc.start(t0); osc.stop(t0 + 0.95);
+          });
+        } catch (err) {
+          console.warn('Victory chime error:', err);
+        }
+      }
+
+      function playFootstep() {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          var now = audioCtx.currentTime;
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(95 + Math.random() * 25, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.07);
+          g.gain.setValueAtTime(0.06, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(now); osc.stop(now + 0.09);
+        } catch (e) {}
+      }
+      function playPuff() {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          var now = audioCtx.currentTime;
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(480, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.18);
+          g.gain.setValueAtTime(0.16, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(now); osc.stop(now + 0.26);
+        } catch (e) {}
+      }
+      function playNotificationPing() {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          var now = audioCtx.currentTime;
+          [988, 1318].forEach(function (freq, idx) {
+            var osc = audioCtx.createOscillator();
+            var g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            var t0 = now + idx * 0.09;
+            g.gain.setValueAtTime(0.001, t0);
+            g.gain.exponentialRampToValueAtTime(0.13, t0 + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(t0); osc.stop(t0 + 0.19);
+          });
+        } catch (e) {}
+      }
+      function playPhoneRing() {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          var now = audioCtx.currentTime;
+          [0, 0.55].forEach(function (offset) {
+            var osc = audioCtx.createOscillator();
+            var g = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(520, now + offset);
+            osc.frequency.setValueAtTime(660, now + offset + 0.12);
+            osc.frequency.setValueAtTime(520, now + offset + 0.24);
+            g.gain.setValueAtTime(0.001, now + offset);
+            g.gain.exponentialRampToValueAtTime(0.07, now + offset + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.38);
+            osc.connect(g); g.connect(masterGain);
+            osc.start(now + offset); osc.stop(now + offset + 0.4);
+          });
+        } catch (e) {}
+      }
+      function playRadioSquelch() {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          var dur = 0.24;
+          var bufSize = Math.floor(audioCtx.sampleRate * dur);
+          var buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+          var data = buf.getChannelData(0);
+          for (var i = 0; i < bufSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize * 0.35);
+          }
+          var src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          var filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1800;
+          filter.Q.value = 1.4;
+          var g = audioCtx.createGain();
+          g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          src.connect(filter); filter.connect(g); g.connect(masterGain);
+          src.start();
+        } catch (e) {}
+      }
+      function playCrash() {
+        if (!audioCtx || !masterGain || isMuted) return;
+        try {
+          var now = audioCtx.currentTime;
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(32, now + 0.55);
+          g.gain.setValueAtTime(0.32, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(now); osc.stop(now + 0.62);
+        } catch (e) {}
+      }
+
+      // Three.js Setup
+      var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = false;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      var scene = new THREE.Scene();
+      var DAY_FOG = new THREE.Color(0xbcd6ee);
+      scene.fog = new THREE.FogExp2(DAY_FOG.getHex(), 0.0045);
+
+      var camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 220);
+      camera.position.set(0, EYE_HEIGHT, playerPos.z);
+
+      var hemi = new THREE.HemisphereLight(0xdbeafe, 0x4b443b, 0.95);
+      scene.add(hemi);
+      var sun = new THREE.DirectionalLight(0xfff5dc, 1.15);
+      sun.position.set(30, 50, 20);
+      scene.add(sun);
+
+      // Reusable vectors & collision boxes
+      var _camDir = new THREE.Vector3();
+      var _toTarget = new THREE.Vector3();
+      var _trainBox = new THREE.Box3();
+      var _partBox = new THREE.Box3();
+      var _playerBox = new THREE.Box3();
+      var _playerMin = new THREE.Vector3();
+      var _playerMax = new THREE.Vector3();
+      var _trainCenter = new THREE.Vector3();
+
+      // Procedural 512x512 seamless ballast texture + grayscale bumpMap
+      function buildBallastTextures(repX, repY) {
+        var size = 512;
+        var dc = document.createElement('canvas');
+        var bc = document.createElement('canvas');
+        dc.width = dc.height = bc.width = bc.height = size;
+        var dctx = dc.getContext('2d');
+        var bctx = bc.getContext('2d');
+
+        dctx.fillStyle = '#1c1f24';
+        dctx.fillRect(0, 0, size, size);
+        bctx.fillStyle = '#151515';
+        bctx.fillRect(0, 0, size, size);
+
+        var shades = ['#4b5563', '#6b7280', '#9ca3af', '#cbd5e1', '#7c8594', '#5b6472'];
+
+        for (var i = 0; i < 620; i++) {
+          var cx = Math.random() * size;
+          var cy = Math.random() * size;
+          var r = 6 + Math.random() * 15;
+          var sides = 5 + Math.floor(Math.random() * 3);
+          var angs = [];
+          var rads = [];
+          for (var s = 0; s < sides; s++) {
+            angs.push((s / sides) * Math.PI * 2 + (Math.random() - 0.5) * 0.35);
+            rads.push(r * (0.68 + Math.random() * 0.45));
+          }
+          var col = shades[Math.floor(Math.random() * shades.length)];
+          var bv = 150 + Math.floor(Math.random() * 95);
+
+          var xs = cx - r < 0 ? [0, size] : (cx + r > size ? [0, -size] : [0]);
+          var ys = cy - r < 0 ? [0, size] : (cy + r > size ? [0, -size] : [0]);
+          for (var xi = 0; xi < xs.length; xi++) {
+            for (var yi = 0; yi < ys.length; yi++) {
+              var ox = cx + xs[xi];
+              var oy = cy + ys[yi];
+
+              dctx.beginPath();
+              for (var k = 0; k < sides; k++) {
+                var px = ox + Math.cos(angs[k]) * rads[k];
+                var py = oy + Math.sin(angs[k]) * rads[k];
+                if (k === 0) dctx.moveTo(px, py); else dctx.lineTo(px, py);
+              }
+              dctx.closePath();
+              dctx.fillStyle = col;
+              dctx.fill();
+              dctx.strokeStyle = 'rgba(18,20,24,0.75)';
+              dctx.lineWidth = 1.3;
+              dctx.stroke();
+
+              dctx.beginPath();
+              for (var h = 0; h < sides; h++) {
+                var hx = ox + Math.cos(angs[h]) * rads[h] * 0.58 - 1.2;
+                var hy = oy + Math.sin(angs[h]) * rads[h] * 0.58 - 1.2;
+                if (h === 0) dctx.moveTo(hx, hy); else dctx.lineTo(hx, hy);
+              }
+              dctx.closePath();
+              dctx.fillStyle = 'rgba(255,255,255,0.14)';
+              dctx.fill();
+
+              bctx.beginPath();
+              for (var b = 0; b < sides; b++) {
+                var bx = ox + Math.cos(angs[b]) * rads[b];
+                var by = oy + Math.sin(angs[b]) * rads[b];
+                if (b === 0) bctx.moveTo(bx, by); else bctx.lineTo(bx, by);
+              }
+              bctx.closePath();
+              bctx.fillStyle = 'rgb(' + bv + ',' + bv + ',' + bv + ')';
+              bctx.fill();
+              bctx.strokeStyle = '#0e0e0e';
+              bctx.lineWidth = 1.4;
+              bctx.stroke();
+            }
+          }
+        }
+        for (var m = 0; m < 2500; m++) {
+          dctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(15,18,22,0.3)';
+          dctx.fillRect(Math.random() * size, Math.random() * size, 1.5, 1.5);
+        }
+
+        var maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1, 4);
+        var map = new THREE.CanvasTexture(dc);
+        map.encoding = THREE.sRGBEncoding;
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(repX, repY);
+        map.anisotropy = maxAniso;
+
+        var bump = new THREE.CanvasTexture(bc);
+        bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+        bump.repeat.set(repX, repY);
+        bump.anisotropy = maxAniso;
+
+        return { map: map, bumpMap: bump };
+      }
+
+      function buildSkyTexture() {
+        var c = document.createElement('canvas');
+        c.width = 512; c.height = 256;
+        var ctx = c.getContext('2d');
+        var grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0.0, '#1357b8');
+        grad.addColorStop(0.5, '#2b7de0');
+        grad.addColorStop(0.8, '#68b0f2');
+        grad.addColorStop(1.0, '#c2e0fa');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 256);
+
+        for (var i = 0; i < 42; i++) {
+          var x = Math.random() * 512;
+          var y = 18 + Math.random() * 145;
+          var r = 14 + Math.random() * 34;
+          var g = ctx.createRadialGradient(x, y, 2, x, y, r);
+          g.addColorStop(0, 'rgba(255,255,255,0.88)');
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function buildHazardTexture() {
+        var c = document.createElement('canvas');
+        c.width = c.height = 128;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = '#111827';
+        for (var i = -128; i < 256; i += 28) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0); ctx.lineTo(i + 14, 0);
+          ctx.lineTo(i + 14 - 128, 128); ctx.lineTo(i - 128, 128);
+          ctx.closePath(); ctx.fill();
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function buildSpeedSignTexture() {
+        var c = document.createElement('canvas');
+        c.width = c.height = 128;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(8, 8, 112, 112);
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 42px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('V=40', 64, 78);
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function buildSnowTexture(repX, repY) {
+        var size = 512;
+        var c = document.createElement('canvas');
+        c.width = c.height = size;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#e7f1fa';
+        ctx.fillRect(0, 0, size, size);
+        for (var i = 0; i < 48; i++) {
+          var x = Math.random() * size;
+          var y = Math.random() * size;
+          var r = 40 + Math.random() * 95;
+          var g = ctx.createRadialGradient(x, y, 4, x, y, r);
+          g.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.85)' : 'rgba(191,215,235,0.55)');
+          g.addColorStop(1, 'rgba(231,241,250,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(x, y, r * 1.4, r * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (var s = 0; s < 1400; s++) {
+          ctx.fillStyle = Math.random() < 0.65 ? 'rgba(255,255,255,0.75)' : 'rgba(148,180,210,0.35)';
+          ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repX, repY);
+        return tex;
+      }
+
+      function buildPlowedEarthTexture(repX, repY) {
+        var size = 512;
+        var c = document.createElement('canvas');
+        c.width = c.height = size;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#7c4d32';
+        ctx.fillRect(0, 0, size, size);
+        for (var y = 0; y < size; y += 32) {
+          var fg = ctx.createLinearGradient(0, y, 0, y + 32);
+          fg.addColorStop(0.0, '#4a2b1a');
+          fg.addColorStop(0.28, '#9b633f');
+          fg.addColorStop(0.52, '#b3764c');
+          fg.addColorStop(0.78, '#6e4229');
+          fg.addColorStop(1.0, '#4a2b1a');
+          ctx.fillStyle = fg;
+          ctx.fillRect(0, y, size, 32);
+        }
+        for (var i = 0; i < 900; i++) {
+          ctx.fillStyle = Math.random() < 0.5 ? 'rgba(60,32,18,0.4)' : 'rgba(205,152,108,0.28)';
+          ctx.beginPath();
+          ctx.arc(Math.random() * size, Math.random() * size, 1.5 + Math.random() * 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repX, repY);
+        return tex;
+      }
+
+      function buildRainbowTexture() {
+        var c = document.createElement('canvas');
+        c.width = 512; c.height = 256;
+        var ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 512, 256);
+        var cx = 256; var cy = 256;
+        var bands = [
+          'rgba(239,68,68,0.68)',
+          'rgba(249,115,22,0.68)',
+          'rgba(250,204,21,0.68)',
+          'rgba(34,197,94,0.65)',
+          'rgba(59,130,246,0.65)',
+          'rgba(79,70,229,0.58)',
+          'rgba(168,85,247,0.52)'
+        ];
+        for (var i = 0; i < bands.length; i++) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 224 - i * 11, Math.PI, Math.PI * 2);
+          ctx.strokeStyle = bands[i];
+          ctx.lineWidth = 11.5;
+          ctx.stroke();
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      // Shared Materials
+      var groundTex = buildBallastTextures(26, 20);
+      var ridgeTex = buildBallastTextures(30, 2.2);
+      var snowGroundTex = buildSnowTexture(18, 14);
+      var snowRidgeTex = buildSnowTexture(22, 1.8);
+      var earthGroundTex = buildPlowedEarthTexture(18, 14);
+      var earthRidgeTex = buildPlowedEarthTexture(22, 1.8);
+      var nightLampMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
+      var mats = {
+        ground: new THREE.MeshLambertMaterial({ map: groundTex.map, bumpMap: groundTex.bumpMap, bumpScale: 0.14 }),
+        ridge: new THREE.MeshLambertMaterial({ map: ridgeTex.map, bumpMap: ridgeTex.bumpMap, bumpScale: 0.16 }),
+        sleeper: new THREE.MeshLambertMaterial({ color: 0x4a3525 }),
+        plate: new THREE.MeshBasicMaterial({ color: 0x262626 }),
+        railWeb: new THREE.MeshLambertMaterial({ color: 0x4f3b2e }),
+        railHead: new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }),
+        hazard: new THREE.MeshBasicMaterial({ map: buildHazardTexture() }),
+        speedSign: new THREE.MeshBasicMaterial({ map: buildSpeedSignTexture() }),
+        yellow: new THREE.MeshLambertMaterial({ color: 0xe6a100 }),
+        black: new THREE.MeshLambertMaterial({ color: 0x181d24 }),
+        steel: new THREE.MeshLambertMaterial({ color: 0x64748b }),
+        darkSteel: new THREE.MeshLambertMaterial({ color: 0x242b33 }),
+        glass: new THREE.MeshBasicMaterial({ color: 0x0b1726 }),
+        cargo: new THREE.MeshLambertMaterial({ color: 0x7c2d12 }),
+        pole: new THREE.MeshLambertMaterial({ color: 0x767d85 }),
+        headlight: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        ditchL: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        ditchR: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        cone: new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }),
+        birdBody: new THREE.MeshLambertMaterial({ color: 0x2c353d }),
+        birdWing: new THREE.MeshLambertMaterial({ color: 0x1f262c, side: THREE.DoubleSide }),
+        birdBeak: new THREE.MeshBasicMaterial({ color: 0xd97706 }),
+        snakeA: new THREE.MeshLambertMaterial({ color: 0x365314 }),
+        snakeB: new THREE.MeshLambertMaterial({ color: 0x84cc16 }),
+        tongue: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+        scorp: new THREE.MeshLambertMaterial({ color: 0x291a11 }),
+        stinger: new THREE.MeshLambertMaterial({ color: 0x991b1b }),
+        trunk: new THREE.MeshLambertMaterial({ color: 0x5c3d2e }),
+        leafA: new THREE.MeshLambertMaterial({ color: 0x2d6a3e }),
+        leafB: new THREE.MeshLambertMaterial({ color: 0x3f8f47 }),
+        leafC: new THREE.MeshLambertMaterial({ color: 0x649940 }),
+        bush: new THREE.MeshLambertMaterial({ color: 0x487a38 }),
+        dryGrass: new THREE.MeshLambertMaterial({ color: 0x9e9552 }),
+        concrete: new THREE.MeshLambertMaterial({ color: 0x94a3b8 }),
+        wallDark: new THREE.MeshLambertMaterial({ color: 0x64748b }),
+        building: new THREE.MeshLambertMaterial({ color: 0x475569 }),
+        buildingWarm: new THREE.MeshLambertMaterial({ color: 0x8c5a3c }),
+        roof: new THREE.MeshLambertMaterial({ color: 0x334155 }),
+        silo: new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }),
+        signWhite: new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+        sigRed: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+        sigYellow: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+        sigGreen: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+        safetyOrange: new THREE.MeshLambertMaterial({ color: 0xf97316 }),
+        workerVest: new THREE.MeshLambertMaterial({ color: 0xf97316 }),
+        workerSkin: new THREE.MeshLambertMaterial({ color: 0xd9a077 }),
+        workerPants: new THREE.MeshLambertMaterial({ color: 0x1e3a8a }),
+        dogFur: new THREE.MeshLambertMaterial({ color: 0xc68642 }),
+        dogSnout: new THREE.MeshLambertMaterial({ color: 0x3e2723 })
+      };
+
+      var geos = {
+        ridge: new THREE.BoxGeometry(160, 0.16, TRACK_SPACING + 0.2),
+        sleeper: new THREE.BoxGeometry(0.28, 0.16, 2.45),
+        plate: new THREE.BoxGeometry(0.30, 0.02, 0.24),
+        railWeb: new THREE.BoxGeometry(160, 0.13, 0.09),
+        railHead: new THREE.BoxGeometry(160, 0.03, 0.08),
+        pole: new THREE.CylinderGeometry(0.14, 0.2, 8.5, 6),
+        wheel: new THREE.CylinderGeometry(0.55, 0.55, 0.16, 10),
+        snakeSeg: new THREE.SphereGeometry(0.11, 6, 6),
+        tongue: new THREE.BoxGeometry(0.18, 0.02, 0.04),
+        trunk: new THREE.CylinderGeometry(0.18, 0.30, 3.2, 6),
+        crown1: new THREE.DodecahedronGeometry(1.65, 0),
+        crown2: new THREE.ConeGeometry(1.55, 3.2, 6),
+        bush: new THREE.DodecahedronGeometry(0.65, 0),
+        tuft: new THREE.ConeGeometry(0.22, 0.72, 4),
+        crossArm: new THREE.BoxGeometry(2.6, 0.16, 0.16),
+        lampHead: new THREE.BoxGeometry(0.75, 0.22, 0.42),
+        lampBulb: new THREE.BoxGeometry(0.62, 0.12, 0.32),
+        signPost: new THREE.CylinderGeometry(0.06, 0.06, 2.6, 5),
+        crossBar: new THREE.BoxGeometry(1.5, 0.22, 0.06),
+        speedBoard: new THREE.BoxGeometry(0.95, 0.95, 0.08),
+        kmPost: new THREE.BoxGeometry(0.26, 1.35, 0.12),
+        sigPole: new THREE.CylinderGeometry(0.09, 0.12, 4.8, 6),
+        sigShield: new THREE.BoxGeometry(0.75, 1.55, 0.22),
+        sigLens: new THREE.CircleGeometry(0.16, 8),
+        relayBox: new THREE.BoxGeometry(1.1, 1.55, 0.8),
+        safetyCone: new THREE.ConeGeometry(0.22, 0.65, 6),
+        coneBase: new THREE.BoxGeometry(0.46, 0.08, 0.46),
+        wallSeg: new THREE.BoxGeometry(14.0, 2.2, 0.35),
+        warehouse: new THREE.BoxGeometry(14.0, 6.5, 7.2),
+        roof: new THREE.BoxGeometry(14.6, 0.6, 7.8),
+        silo: new THREE.CylinderGeometry(2.6, 2.6, 11.0, 10),
+        siloCap: new THREE.ConeGeometry(2.75, 1.8, 10),
+        floodPole: new THREE.CylinderGeometry(0.18, 0.32, 14.5, 6),
+        floodHead: new THREE.BoxGeometry(2.6, 0.95, 0.45)
+      };
+
+      var skyMat = new THREE.MeshBasicMaterial({
+        map: buildSkyTexture(), color: new THREE.Color(0xffffff),
+        side: THREE.BackSide, fog: false
+      });
+      var skyMesh = new THREE.Mesh(new THREE.SphereGeometry(180, 20, 14), skyMat);
+      scene.add(skyMesh);
+
+      var ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 200), mats.ground);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = 0.0;
+      scene.add(ground);
+
+      function addLowPolyTree(parent, x, z, style, scale) {
+        var tg = new THREE.Group();
+        tg.position.set(x, 0.16, z);
+        var trunk = new THREE.Mesh(geos.trunk, mats.trunk);
+        trunk.position.y = 1.6;
+        tg.add(trunk);
+        var lMat = style === 0 ? mats.leafA : (style === 1 ? mats.leafB : mats.leafC);
+        if (style % 2 === 0) {
+          var c1 = new THREE.Mesh(geos.crown1, lMat);
+          c1.position.y = 3.7;
+          var c2 = new THREE.Mesh(geos.crown1, mats.leafB);
+          c2.scale.set(0.75, 0.72, 0.75);
+          c2.position.set(0.45, 4.7, 0.25);
+          tg.add(c1, c2);
+        } else {
+          var p1 = new THREE.Mesh(geos.crown2, lMat);
+          p1.position.y = 3.9;
+          var p2 = new THREE.Mesh(geos.crown2, mats.leafA);
+          p2.scale.set(0.76, 0.76, 0.76);
+          p2.position.y = 5.4;
+          tg.add(p1, p2);
+        }
+        tg.scale.setScalar(scale);
+        parent.add(tg);
+      }
+
+      function addSignalSemaphore(parent, x, z, faceDir) {
+        var sg = new THREE.Group();
+        sg.position.set(x, 0.16, z);
+        sg.rotation.y = faceDir < 0 ? Math.PI : 0;
+        var pole = new THREE.Mesh(geos.sigPole, mats.darkSteel);
+        pole.position.y = 2.4;
+        var shield = new THREE.Mesh(geos.sigShield, mats.black);
+        shield.position.set(0, 4.4, 0.15);
+        sg.add(pole, shield);
+        [
+          { y: 4.88, m: mats.sigRed },
+          { y: 4.40, m: mats.sigYellow },
+          { y: 3.92, m: mats.sigGreen }
+        ].forEach(function (l) {
+          var lens = new THREE.Mesh(geos.sigLens, l.m);
+          lens.position.set(0, l.y, 0.28);
+          sg.add(lens);
+        });
+        parent.add(sg);
+      }
+
+      function addRailSign(parent, x, z, kind) {
+        var sg = new THREE.Group();
+        sg.position.set(x, 0.16, z);
+        if (kind === 'cross') {
+          var post = new THREE.Mesh(geos.signPost, mats.pole);
+          post.position.y = 1.3;
+          var b1 = new THREE.Mesh(geos.crossBar, mats.signWhite);
+          b1.position.set(0, 2.35, 0.08); b1.rotation.z = 0.78;
+          var b2 = new THREE.Mesh(geos.crossBar, mats.signWhite);
+          b2.position.set(0, 2.35, 0.09); b2.rotation.z = -0.78;
+          sg.add(post, b1, b2);
+        } else if (kind === 'speed') {
+          var sp = new THREE.Mesh(geos.signPost, mats.pole);
+          sp.position.y = 1.3;
+          var bd = new THREE.Mesh(geos.speedBoard, mats.speedSign);
+          bd.position.set(0, 2.35, 0.08);
+          sg.add(sp, bd);
+        } else {
+          var km = new THREE.Mesh(geos.kmPost, mats.signWhite);
+          km.position.y = 0.67;
+          var cap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.14), mats.black);
+          cap.position.y = 1.25;
+          sg.add(km, cap);
+        }
+        parent.add(sg);
+      }
+
+      function populateTrackMarginScenery(trackGroup, seed) {
+        var marginZ = TRACK_SPACING * 0.5;
+        var sg = new THREE.Group();
+
+        for (var bi = 0; bi < 6; bi++) {
+          var side = (bi % 2 === 0) ? -1 : 1;
+          var bx = side * (7.2 + ((seed * 3.7 + bi * 5.3) % 16.5));
+          var bush = new THREE.Mesh(geos.bush, bi % 3 === 0 ? mats.dryGrass : mats.bush);
+          bush.position.set(bx, 0.42, marginZ + ((bi % 3) - 1) * 0.45);
+          bush.scale.set(1.1 + (bi % 2) * 0.4, 0.72, 1.0);
+          sg.add(bush);
+          var tuft = new THREE.Mesh(geos.tuft, mats.dryGrass);
+          tuft.position.set(bx + side * 0.85, 0.44, marginZ - 0.35);
+          sg.add(tuft);
+        }
+
+        var treeOffsets = [-13.5, -24.0, -40.5, 13.0, 23.5, 39.5];
+        for (var ti = 0; ti < treeOffsets.length; ti++) {
+          var tx = treeOffsets[ti] + Math.sin(seed + ti * 2.1) * 2.2;
+          var tz = marginZ + Math.cos(seed + ti * 1.3) * 0.5;
+          addLowPolyTree(sg, tx, tz, (seed + ti) % 3, 0.85 + ((seed + ti) % 3) * 0.22);
+        }
+
+        var signSide = (seed % 2 === 0) ? 1 : -1;
+        addRailSign(sg, signSide * 8.2, marginZ - 0.6, seed % 3 === 0 ? 'cross' : (seed % 3 === 1 ? 'speed' : 'km'));
+        if (seed % 2 === 0) {
+          addSignalSemaphore(sg, -signSide * 10.6, marginZ - 0.4, signSide);
+        }
+
+        var stackSide = (seed % 2 === 0) ? -1 : 1;
+        if (seed % 2 === 1) {
+          var stX = stackSide * 11.4;
+          for (var sy = 0; sy < 3; sy++) {
+            for (var sx = 0; sx < 2; sx++) {
+              var spSl = new THREE.Mesh(geos.sleeper, mats.sleeper);
+              spSl.position.set(stX + sx * 0.42, 0.24 + sy * 0.17, marginZ + 0.2);
+              spSl.rotation.y = Math.PI / 2;
+              sg.add(spSl);
+            }
+          }
+          var cab = new THREE.Mesh(geos.relayBox, mats.concrete);
+          cab.position.set(stX + stackSide * 2.6, 0.93, marginZ - 0.2);
+          sg.add(cab);
+        } else {
+          [-0.9, 0, 0.9].forEach(function (co) {
+            var cone = new THREE.Mesh(geos.safetyCone, mats.safetyOrange);
+            cone.position.set(stackSide * 9.2 + co, 0.5, marginZ + 0.4);
+            var cb = new THREE.Mesh(geos.coneBase, mats.black);
+            cb.position.set(stackSide * 9.2 + co, 0.2, marginZ + 0.4);
+            sg.add(cone, cb);
+          });
+        }
+
+        if (seed % 2 === 0) {
+          var wallL = new THREE.Mesh(geos.wallSeg, mats.wallDark);
+          wallL.position.set(-46, 1.25, marginZ);
+          wallL.rotation.y = Math.PI / 2;
+          var wallR = new THREE.Mesh(geos.wallSeg, mats.wallDark);
+          wallR.position.set(46, 1.25, marginZ);
+          wallR.rotation.y = Math.PI / 2;
+          sg.add(wallL, wallR);
+
+          var bSide = (seed % 4 === 0) ? -1 : 1;
+          var bMesh = new THREE.Mesh(geos.warehouse, bSide < 0 ? mats.building : mats.buildingWarm);
+          bMesh.position.set(bSide * 38, 3.4, marginZ);
+          var rMesh = new THREE.Mesh(geos.roof, mats.roof);
+          rMesh.position.set(bSide * 38, 6.85, marginZ);
+          sg.add(bMesh, rMesh);
+        } else {
+          var sSide = (seed % 3 === 0) ? 1 : -1;
+          var silo = new THREE.Mesh(geos.silo, mats.silo);
+          silo.position.set(sSide * 44, 5.6, marginZ);
+          var sCap = new THREE.Mesh(geos.siloCap, mats.roof);
+          sCap.position.set(sSide * 44, 12.0, marginZ);
+          sg.add(silo, sCap);
+
+          var fPole = new THREE.Mesh(geos.floodPole, mats.darkSteel);
+          fPole.position.set(-sSide * 30, 7.4, marginZ);
+          var fHead = new THREE.Mesh(geos.floodHead, mats.black);
+          fHead.position.set(-sSide * 30, 14.5, marginZ);
+          var fBulb = new THREE.Mesh(geos.floodHead, nightLampMat);
+          fBulb.scale.set(0.88, 0.72, 1.05);
+          fBulb.position.set(-sSide * 30, 14.5, marginZ);
+          sg.add(fPole, fHead, fBulb);
+        }
+
+        trackGroup.add(sg);
+      }
+
+      var tracks = [];
+      function createTrackChunk(seedIdx) {
+        var g = new THREE.Group();
+        var ridge = new THREE.Mesh(geos.ridge, mats.ridge);
+        ridge.position.y = 0.08;
+        g.add(ridge);
+
+        for (var x = -54; x <= 54; x += 1.2) {
+          var sl = new THREE.Mesh(geos.sleeper, mats.sleeper);
+          sl.position.set(x, 0.19, 0);
+          g.add(sl);
+          if (Math.abs(x) < 24) {
+            var pL = new THREE.Mesh(geos.plate, mats.plate);
+            pL.position.set(x, 0.28, -GAUGE / 2);
+            var pR = new THREE.Mesh(geos.plate, mats.plate);
+            pR.position.set(x, 0.28, GAUGE / 2);
+            g.add(pL, pR);
+          }
+        }
+        [-GAUGE / 2, GAUGE / 2].forEach(function (rz) {
+          var web = new THREE.Mesh(geos.railWeb, mats.railWeb);
+          web.position.set(0, 0.355, rz);
+          var head = new THREE.Mesh(geos.railHead, mats.railHead);
+          head.position.set(0, 0.435, rz);
+          g.add(web, head);
+        });
+        [-34, 34].forEach(function (px) {
+          var pole = new THREE.Mesh(geos.pole, mats.pole);
+          pole.position.set(px, 4.25, 0);
+          var arm = new THREE.Mesh(geos.crossArm, mats.darkSteel);
+          arm.position.set(px, 8.2, 0);
+          var lHead = new THREE.Mesh(geos.lampHead, mats.black);
+          lHead.position.set(px + (px < 0 ? 0.95 : -0.95), 8.05, 0);
+          var bulb = new THREE.Mesh(geos.lampBulb, nightLampMat);
+          bulb.position.set(px + (px < 0 ? 0.95 : -0.95), 7.93, 0);
+          g.add(pole, arm, lHead, bulb);
+        });
+
+        populateTrackMarginScenery(g, seedIdx);
+        scene.add(g);
+        return g;
+      }
+      for (var t = 0; t < TRACK_POOL_COUNT; t++) {
+        tracks.push(createTrackChunk(t));
+      }
+      function resetTracks() {
+        for (var i = 0; i < tracks.length; i++) {
+          tracks[i].position.set(0, 0, -(i - 1) * TRACK_SPACING);
+        }
+      }
+      resetTracks();
+
+      // Dust Particle Pool (150)
+      var dustPos = new Float32Array(MAX_DUST * 3);
+      var dustCol = new Float32Array(MAX_DUST * 3);
+      var dustVel = new Float32Array(MAX_DUST * 3);
+      var dustLife = new Float32Array(MAX_DUST);
+      var dustCursor = 0;
+      for (var di = 0; di < MAX_DUST; di++) dustPos[di * 3 + 1] = -999;
+      var dustGeo = new THREE.BufferGeometry();
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+      dustGeo.setAttribute('color', new THREE.BufferAttribute(dustCol, 3));
+      var dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+        size: 0.55, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false
+      }));
+      dustPoints.frustumCulled = false;
+      scene.add(dustPoints);
+
+      function emitDust(origin, count, cHexA, cHexB, spread) {
+        var cA = new THREE.Color(cHexA);
+        var cB = new THREE.Color(cHexB);
+        for (var i = 0; i < count; i++) {
+          var idx = dustCursor;
+          dustCursor = (dustCursor + 1) % MAX_DUST;
+          var p3 = idx * 3;
+          dustPos[p3] = origin.x + (Math.random() - 0.5) * spread;
+          dustPos[p3 + 1] = origin.y + Math.random() * 2.5;
+          dustPos[p3 + 2] = origin.z + (Math.random() - 0.5) * 2.4;
+          dustVel[p3] = (Math.random() - 0.5) * 9;
+          dustVel[p3 + 1] = 2 + Math.random() * 5;
+          dustVel[p3 + 2] = (Math.random() - 0.5) * 9;
+          var c = Math.random() < 0.55 ? cA : cB;
+          dustCol[p3] = c.r; dustCol[p3 + 1] = c.g; dustCol[p3 + 2] = c.b;
+          dustLife[idx] = 0.75 + Math.random() * 0.45;
+        }
+        dustGeo.getAttribute('position').needsUpdate = true;
+        dustGeo.getAttribute('color').needsUpdate = true;
+      }
+
+      // Rain Particle Pool (350)
+      var rainPos = new Float32Array(MAX_RAIN * 3);
+      for (var ri = 0; ri < MAX_RAIN; ri++) {
+        rainPos[ri * 3] = (Math.random() - 0.5) * 56;
+        rainPos[ri * 3 + 1] = Math.random() * 22;
+        rainPos[ri * 3 + 2] = (Math.random() - 0.5) * 56;
+      }
+      var rainGeo = new THREE.BufferGeometry();
+      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+      var rainMat = new THREE.PointsMaterial({ color: 0x93c5fd, size: 0.18, transparent: true, opacity: 0, depthWrite: false });
+      var rainPoints = new THREE.Points(rainGeo, rainMat);
+      rainPoints.visible = false;
+      scene.add(rainPoints);
+
+      // Starfield Pool for Meteor Shower (Levels 7-8)
+      var STAR_COUNT = 260;
+      var starPos = new Float32Array(STAR_COUNT * 3);
+      for (var sti = 0; sti < STAR_COUNT; sti++) {
+        var sAng = Math.random() * Math.PI * 2;
+        var sRad = 65 + Math.random() * 85;
+        starPos[sti * 3] = Math.cos(sAng) * sRad;
+        starPos[sti * 3 + 1] = 16 + Math.random() * 68;
+        starPos[sti * 3 + 2] = Math.sin(sAng) * sRad;
+      }
+      var starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      var starMat = new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.75, transparent: true, opacity: 0.9, fog: false });
+      var starField = new THREE.Points(starGeo, starMat);
+      starField.visible = false;
+      scene.add(starField);
+
+      // Pool of 10 Meteors for Meteor Shower (Levels 7-8)
+      var meteors = [];
+      var meteorCoreGeo = new THREE.SphereGeometry(0.42, 6, 6);
+      var meteorCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false });
+      var meteorTrailGeo = new THREE.ConeGeometry(0.46, 9.5, 6);
+      meteorTrailGeo.rotateZ(Math.PI / 2);
+      var meteorTrailMat = new THREE.MeshBasicMaterial({
+        color: 0xf97316, transparent: true, opacity: 0.75,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      function resetMeteor(m, randomDelay) {
+        var dir = Math.random() < 0.5 ? 1 : -1;
+        m.group.position.set(
+          playerPos.x + (Math.random() - 0.5) * 90 - dir * 24,
+          44 + Math.random() * 24,
+          playerPos.z - 22 - Math.random() * 58
+        );
+        m.vx = dir * (22 + Math.random() * 14);
+        m.vy = -(22 + Math.random() * 12);
+        m.vz = (Math.random() - 0.5) * 10;
+        m.delay = randomDelay ? Math.random() * 3.0 : Math.random() * 0.8;
+        m.group.visible = m.delay <= 0;
+        var ang = Math.atan2(m.vy, m.vx);
+        m.group.rotation.z = ang;
+      }
+      for (var mi = 0; mi < 10; mi++) {
+        var mg = new THREE.Group();
+        var core = new THREE.Mesh(meteorCoreGeo, meteorCoreMat);
+        var trail = new THREE.Mesh(meteorTrailGeo, meteorTrailMat);
+        trail.position.set(-4.8, 0, 0);
+        mg.add(core, trail);
+        mg.visible = false;
+        scene.add(mg);
+        var mObj = { group: mg, vx: 0, vy: 0, vz: 0, delay: 0 };
+        resetMeteor(mObj, true);
+        meteors.push(mObj);
+      }
+
+      var rainbowMat = new THREE.MeshBasicMaterial({
+        map: buildRainbowTexture(), transparent: true, opacity: 0.85,
+        depthWrite: false, side: THREE.DoubleSide, fog: false
+      });
+      var rainbowMesh = new THREE.Mesh(new THREE.PlaneGeometry(155, 78), rainbowMat);
+      rainbowMesh.position.set(0, 26, -95);
+      rainbowMesh.visible = false;
+      scene.add(rainbowMesh);
+
+      function clearSnowSplashes() {
+        snowSplashesEl.innerHTML = '';
+      }
+      function spawnSnowSplash() {
+        if (snowSplashesEl.children.length >= 5) return;
+        var el = document.createElement('div');
+        el.className = 'snow-splat';
+        var size = 70 + Math.random() * 100;
+        el.style.width = size + 'px';
+        el.style.height = (size * (0.8 + Math.random() * 0.4)) + 'px';
+        el.style.left = (10 + Math.random() * 80) + 'vw';
+        el.style.top = (12 + Math.random() * 72) + 'vh';
+        snowSplashesEl.appendChild(el);
+        setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 2900);
+      }
+
+      var PHASE_CFG = {
+        day:    { label: 'DIA',        color: '#93c5fd', sky: 0xffffff, fog: 0xbfd9f2, dens: 0.0045, hemiC: 0xdbeafe, hemiI: 0.95, sunC: 0xfff5dc, sunI: 1.15, lamp: 0xcbd5e1, gCol: 0xffffff },
+        rain:   { label: 'CHUVA',      color: '#cbd5e1', sky: 0x4b5c6e, fog: 0x4a5b6e, dens: 0.022,  hemiC: 0x7c90a6, hemiI: 0.58, sunC: 0x94a3b8, sunI: 0.52, lamp: 0xfde68a, gCol: 0x7a8086 },
+        snow:   { label: 'NEVE',       color: '#e0f2fe', sky: 0xd4e2ee, fog: 0xcfdce8, dens: 0.020,  hemiC: 0xe6f0fa, hemiI: 0.92, sunC: 0xe2eef8, sunI: 0.80, lamp: 0xfde68a, gCol: 0xffffff },
+        meteor: { label: 'METEOROS',   color: '#fdba74', sky: 0x1b1535, fog: 0x3a2a24, dens: 0.011,  hemiC: 0x5c4268, hemiI: 0.42, sunC: 0xf59e0b, sunI: 0.55, lamp: 0xfde68a, gCol: 0xffffff },
+        sunny:  { label: 'ENSOLARADO', color: '#fde047', sky: 0xffffff, fog: 0xd8eeff, dens: 0.0028, hemiC: 0xfef9c3, hemiI: 1.05, sunC: 0xfffbeb, sunI: 1.32, lamp: 0xcbd5e1, gCol: 0xffffff }
+      };
+
+      var _tSky = new THREE.Color();
+      var _tFog = new THREE.Color();
+      var _tHemi = new THREE.Color();
+      var _tSun = new THREE.Color();
+      var _tLamp = new THREE.Color();
+      var _tGround = new THREE.Color();
+
+      function getPhaseForLevel(lv) {
+        if (lv <= 2) return 'day';
+        if (lv <= 4) return 'rain';
+        if (lv <= 6) return 'snow';
+        if (lv <= 8) return 'meteor';
+        return 'sunny';
+      }
+
+      function setScenarioPhase(lv) {
+        var next = getPhaseForLevel(lv);
+        scenarioPhase = next;
+        var cfg = PHASE_CFG[next];
+        if (hudPhase) {
+          hudPhase.textContent = cfg.label;
+          hudPhase.style.color = cfg.color;
+        }
+        if (next === 'snow') {
+          mats.ground.map = snowGroundTex;
+          mats.ground.bumpMap = null;
+          mats.ridge.map = snowRidgeTex;
+          mats.ridge.bumpMap = null;
+        } else if (next === 'meteor') {
+          mats.ground.map = earthGroundTex;
+          mats.ground.bumpMap = null;
+          mats.ridge.map = earthRidgeTex;
+          mats.ridge.bumpMap = null;
+        } else {
+          mats.ground.map = groundTex.map;
+          mats.ground.bumpMap = groundTex.bumpMap;
+          mats.ridge.map = ridgeTex.map;
+          mats.ridge.bumpMap = ridgeTex.bumpMap;
+        }
+        mats.ground.needsUpdate = true;
+        mats.ridge.needsUpdate = true;
+
+        if (next === 'rain') {
+          rainMat.color.setHex(0x93c5fd);
+          rainMat.size = 0.22;
+          rainMat.opacity = 0.72;
+          rainPoints.visible = true;
+          clearSnowSplashes();
+        } else if (next === 'snow') {
+          rainMat.color.setHex(0xffffff);
+          rainMat.size = 0.34;
+          rainMat.opacity = 0.92;
+          rainPoints.visible = true;
+          snowSplashTimer = 1.6;
+        } else {
+          rainPoints.visible = false;
+          clearSnowSplashes();
+        }
+
+        starField.visible = (next === 'meteor');
+        for (var i = 0; i < meteors.length; i++) {
+          if (next === 'meteor') resetMeteor(meteors[i], true);
+          else meteors[i].group.visible = false;
+        }
+        rainbowMesh.visible = (next === 'sunny');
+        setRainAmbience(playing && next === 'rain');
+      }
+
+      // Articulated Flying Bird
+      var bird = new THREE.Group();
+      var bTorso = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), mats.birdBody);
+      bTorso.scale.set(2.2, 0.75, 0.85);
+      bird.add(bTorso);
+      var bHead = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 8), mats.birdBody);
+      bHead.position.set(0.75, 0.14, 0);
+      var bBeak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 5), mats.birdBeak);
+      bBeak.rotation.z = -Math.PI / 2;
+      bBeak.position.set(0.98, 0.12, 0);
+      var bTail = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.04, 0.56), mats.birdWing);
+      bTail.position.set(-1.0, 0.04, 0);
+      bird.add(bHead, bBeak, bTail);
+
+      function makeWing(side) {
+        var sh = new THREE.Group();
+        sh.position.set(0.18, 0.12, side * 0.22);
+        var inner = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 1.05), mats.birdWing);
+        inner.position.set(-0.08, 0, side * 0.52);
+        sh.add(inner);
+        var el = new THREE.Group();
+        el.position.set(-0.18, 0, side * 1.02);
+        var outer = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 1.12), mats.birdBody);
+        outer.position.set(-0.12, 0, side * 0.55);
+        el.add(outer);
+        sh.add(el);
+        return { sh: sh, el: el };
+      }
+      var wL = makeWing(-1);
+      var wR = makeWing(1);
+      bird.add(wL.sh, wR.sh);
+      bird.visible = false;
+      scene.add(bird);
+      var birdState = { active: false, dir: 1, zOff: -14, phase: 0 };
+
+      // Extra Visual Distractions
+      var drone = new THREE.Group();
+      var dBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 0.6), mats.darkSteel);
+      var dRotor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.18), mats.yellow);
+      dRotor.position.y = 0.28;
+      var dTail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.16), mats.safetyOrange);
+      dTail.position.set(-0.85, 0.05, 0);
+      drone.add(dBody, dRotor, dTail);
+      drone.visible = false;
+      scene.add(drone);
+      var droneState = { active: false, dir: -1, zOff: -22 };
+
+      var worker = new THREE.Group();
+      var wkLegs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.85, 0.24), mats.workerPants);
+      wkLegs.position.y = 0.42;
+      var wkTorso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.28), mats.workerVest);
+      wkTorso.position.y = 1.16;
+      var wkHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 7), mats.workerSkin);
+      wkHead.position.y = 1.66;
+      var wkHat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.14, 7), mats.yellow);
+      wkHat.position.y = 1.79;
+      var wkArm = new THREE.Group();
+      wkArm.position.set(0.32, 1.38, 0);
+      var wkArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.12), mats.workerVest);
+      wkArmMesh.position.y = 0.22;
+      wkArm.add(wkArmMesh);
+      worker.add(wkLegs, wkTorso, wkHead, wkHat, wkArm);
+      worker.visible = false;
+      scene.add(worker);
+      var workerState = { active: false, timer: 0, phase: 0 };
+
+      var dog = new THREE.Group();
+      var dgBody = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.34, 0.26), mats.dogFur);
+      dgBody.position.y = 0.38;
+      var dgHead = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.22), mats.dogFur);
+      dgHead.position.set(0.42, 0.56, 0);
+      var dgSnout = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.12), mats.dogSnout);
+      dgSnout.position.set(0.58, 0.52, 0);
+      var dgTail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.07), mats.dogFur);
+      dgTail.position.set(-0.46, 0.52, 0);
+      dgTail.rotation.z = 0.65;
+      dog.add(dgBody, dgHead, dgSnout, dgTail);
+      var dogLegs = [];
+      [-0.26, 0.26].forEach(function (lx) {
+        [-0.09, 0.09].forEach(function (lz) {
+          var dl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), mats.dogFur);
+          dl.position.set(lx, 0.14, lz);
+          dog.add(dl);
+          dogLegs.push(dl);
+        });
+      });
+      dog.visible = false;
+      scene.add(dog);
+      var dogState = { active: false, dir: 1, z: 0, phase: 0 };
+
+      function buildLocomotive() {
+        var g = new THREE.Group();
+        var solidMeshes = [];
+        function addSolid(mesh) {
+          mesh.userData.isSolidBody = true;
+          g.add(mesh);
+          solidMeshes.push(mesh);
+          return mesh;
+        }
+
+        var chassis = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.78, 3.12), mats.black);
+        chassis.position.set(-8.0, 1.32, 0);
+        addSolid(chassis);
+
+        var stripe = new THREE.Mesh(new THREE.BoxGeometry(16.04, 0.14, 3.16), mats.yellow);
+        stripe.position.set(-8.0, 1.66, 0);
+        addSolid(stripe);
+
+        var tank = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.7, 2.5), mats.darkSteel);
+        tank.position.set(-8.0, 0.68, 0);
+        addSolid(tank);
+
+        var hood = new THREE.Mesh(new THREE.BoxGeometry(10.6, 2.7, 2.15), mats.yellow);
+        hood.position.set(-10.3, 3.05, 0);
+        addSolid(hood);
+
+        var hoodRoof = new THREE.Mesh(new THREE.BoxGeometry(10.7, 0.22, 2.35), mats.black);
+        hoodRoof.position.set(-10.3, 4.5, 0);
+        addSolid(hoodRoof);
+
+        [-8.2, -10.8].forEach(function (ex) {
+          var stack = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.75), mats.darkSteel);
+          stack.position.set(ex, 4.78, 0);
+          addSolid(stack);
+        });
+        [-13.0, -14.6].forEach(function (fx) {
+          var fan = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.16, 10), mats.steel);
+          fan.position.set(fx, 4.66, 0);
+          addSolid(fan);
+        });
+
+        var cab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.05, 3.08), mats.black);
+        cab.position.set(-4.0, 3.2, 0);
+        addSolid(cab);
+        var cabRoof = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.26, 3.18), mats.yellow);
+        cabRoof.position.set(-4.0, 4.8, 0);
+        addSolid(cabRoof);
+        [-0.78, 0.78].forEach(function (wz) {
+          var ws = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.92, 1.05), mats.glass);
+          ws.position.set(-2.18, 3.72, wz);
+          ws.rotation.z = 0.15;
+          addSolid(ws);
+        });
+
+        var nose = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.0, 2.66), mats.yellow);
+        nose.position.set(-1.32, 2.66, 0);
+        addSolid(nose);
+        var noseStripe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.92, 2.52), mats.hazard);
+        noseStripe.position.set(-0.22, 2.12, 0);
+        addSolid(noseStripe);
+        var cow = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.92, 2.95), mats.hazard);
+        cow.position.set(-0.15, 0.85, 0);
+        cow.rotation.z = 0.28;
+        addSolid(cow);
+        var coupler = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.32, 0.45), mats.darkSteel);
+        coupler.position.set(0.32, 1.12, 0);
+        addSolid(coupler);
+
+        [-1.48, 1.48].forEach(function (hz) {
+          var rail = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.08, 0.08), mats.yellow);
+          rail.position.set(-10.4, 2.55, hz);
+          addSolid(rail);
+        });
+
+        var fxGroup = new THREE.Group();
+        fxGroup.userData.isSolidBody = false;
+        var mainLight = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 10), mats.headlight);
+        mainLight.rotation.z = Math.PI / 2;
+        mainLight.position.set(-2.1, 4.36, 0);
+        mainLight.userData.isSolidBody = false;
+        var ditchL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 8), mats.ditchL);
+        ditchL.rotation.z = Math.PI / 2;
+        ditchL.position.set(-0.18, 1.9, -0.92);
+        ditchL.userData.isSolidBody = false;
+        var ditchR = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 8), mats.ditchR);
+        ditchR.rotation.z = Math.PI / 2;
+        ditchR.position.set(-0.18, 1.9, 0.92);
+        ditchR.userData.isSolidBody = false;
+        var cone = new THREE.Mesh(new THREE.ConeGeometry(3.8, 22, 10, 1, true), mats.cone);
+        cone.rotation.z = Math.PI / 2;
+        cone.position.set(10.5, 3.2, 0);
+        cone.userData.isSolidBody = false;
+        fxGroup.add(mainLight, ditchL, ditchR, cone);
+        g.add(fxGroup);
+
+        var wheels = [];
+        [-3.5, -12.6].forEach(function (bx) {
+          var bogie = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.48, 2.35), mats.darkSteel);
+          bogie.position.set(bx, 1.0, 0);
+          addSolid(bogie);
+          [-1.35, 0, 1.35].forEach(function (ax) {
+            [-GAUGE / 2, GAUGE / 2].forEach(function (wz) {
+              var w = new THREE.Mesh(geos.wheel, mats.steel);
+              w.rotation.x = Math.PI / 2;
+              w.position.set(bx + ax, RAIL_TOP_Y + 0.55, wz);
+              addSolid(w);
+              wheels.push(w);
+            });
+          });
+        });
+
+        var car = new THREE.Mesh(new THREE.BoxGeometry(11.6, 3.3, 2.95), mats.cargo);
+        car.position.set(-22.6, 2.6, 0);
+        addSolid(car);
+
+        g.userData = { wheels: wheels, ditchL: ditchL, ditchR: ditchR, flash: 0, solidMeshes: solidMeshes };
+        return g;
+      }
+
+      function buildSnake() {
+        var g = new THREE.Group();
+        var segs = [];
+        for (var i = 0; i < 8; i++) {
+          var sg = new THREE.Group();
+          var m = new THREE.Mesh(geos.snakeSeg, i % 2 === 0 ? mats.snakeA : mats.snakeB);
+          var sc = i === 0 ? 1.25 : Math.max(0.45, 1.0 - i * 0.08);
+          m.scale.set(sc * 1.35, sc * 0.65, sc * 0.95);
+          sg.add(m);
+          if (i === 0) {
+            var tg = new THREE.Mesh(geos.tongue, mats.tongue);
+            tg.position.set(0.24, 0, 0);
+            sg.add(tg);
+            sg.userData.tongue = tg;
+          }
+          sg.position.set(-i * 0.24, 0.12, 0);
+          g.add(sg);
+          segs.push(sg);
+        }
+        g.userData = { segs: segs, phase: Math.random() * 6.28 };
+        return g;
+      }
+
+      function buildScorpion() {
+        var g = new THREE.Group();
+        var body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.34), mats.scorp);
+        body.position.y = 0.14;
+        g.add(body);
+        [-0.22, 0.22].forEach(function (pz) {
+          var arm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.09), mats.scorp);
+          arm.position.set(0.38, 0.15, pz);
+          arm.rotation.y = pz > 0 ? -0.35 : 0.35;
+          var claw = new THREE.Mesh(new THREE.SphereGeometry(0.085, 6, 6), mats.stinger);
+          claw.scale.set(1.5, 0.75, 0.9);
+          claw.position.set(0.56, 0.15, pz * 1.15);
+          g.add(arm, claw);
+        });
+        var tail = new THREE.Group();
+        tail.position.set(-0.28, 0.16, 0);
+        for (var i = 0; i < 4; i++) {
+          var ts = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.1), mats.scorp);
+          ts.position.set(-i * 0.08 + (i > 1 ? 0.08 * (i - 1) : 0), i * 0.12, 0);
+          ts.rotation.z = i * 0.55;
+          tail.add(ts);
+        }
+        var st = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 5), mats.stinger);
+        st.position.set(-0.08, 0.5, 0);
+        st.rotation.z = -Math.PI * 0.65;
+        tail.add(st);
+        g.add(tail);
+        var legs = [];
+        [-0.18, -0.05, 0.08, 0.2].forEach(function (lx) {
+          [-0.24, 0.24].forEach(function (lz) {
+            var leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.24), mats.scorp);
+            leg.position.set(lx, 0.08, lz);
+            leg.rotation.x = lz > 0 ? 0.35 : -0.35;
+            g.add(leg);
+            legs.push(leg);
+          });
+        });
+        g.userData = { tail: tail, legs: legs, phase: Math.random() * 6.28 };
+        return g;
+      }
+
+      function computeSolidTrainBox(trainMesh, targetBox) {
+        trainMesh.updateMatrixWorld(true);
+        targetBox.makeEmpty();
+        var solids = trainMesh.userData.solidMeshes;
+        for (var i = 0; i < solids.length; i++) {
+          _partBox.setFromObject(solids[i]);
+          targetBox.union(_partBox);
+        }
+        return targetBox;
+      }
+
+      var PHONE_NOTIFS = [
+        { icon: '💬', sender: 'Mãe', msg: 'Filho, traz pão quando voltar?' },
+        { icon: '❤️', sender: 'Amor', msg: 'Preciso falar com você urgente!' },
+        { icon: '😂', sender: 'Grupo da Família', msg: '😂😂 olha esse vídeo que mandaram' },
+        { icon: '👷', sender: 'Chefe (Obra)', msg: 'Manda foto da OS agora no grupo' },
+        { icon: '⚽', sender: 'Marcos', msg: 'Bora futebol hoje às 19h?' },
+        { icon: '💸', sender: 'Pix Recebido', msg: 'Confira seu comprovante no app' },
+        { icon: '🍔', sender: 'iFood', msg: 'Seu pedido chegou na portaria' },
+        { icon: '📸', sender: 'Instagram', msg: '@silva curtiu seu Story (+14)' },
+        { icon: '📦', sender: 'Mercado Livre', msg: 'Seu pacote saiu para entrega hoje' },
+        { icon: '🔋', sender: 'Bateria Fraca', msg: '5% restante — conecte o carregador' },
+        { icon: '⏰', sender: 'Alarme', msg: 'Beber água / Reunião em 5 min' }
+      ];
+      var CALL_NOTIFS = [
+        { sender: 'Número Desconhecido', msg: 'Chamada de voz recebida...' },
+        { sender: 'Gerência Ferrovia', msg: 'Chamada recebida — toque para atender' },
+        { sender: 'Casa', msg: 'Chamada recebida...' }
+      ];
+      var RADIO_NOTIFS = [
+        { msg: 'Atenção equipe no km 42, confirmar posição.' },
+        { msg: 'Alguém encontrou a chave grifo?' },
+        { msg: 'Confirma chegada do material no pátio?' },
+        { msg: 'Liberação de linha solicitada no trecho B!' }
+      ];
+
+      function hideDistractionToast() {
+        distractionToast.classList.remove('show');
+        setTimeout(function () {
+          if (!distractionToast.classList.contains('show')) {
+            distractionToast.style.display = 'none';
+          }
+        }, 280);
+        distractionActive = false;
+      }
+
+      function showDistractionToast(kind, icon, sender, msg) {
+        if (distractionActive) return;
+        distractionActive = true;
+        distractionToast.className = '';
+        distractionToast.classList.add('kind-' + kind);
+        if (vrMode) distractionToast.classList.add('vr-compact');
+        distIcon.textContent = icon;
+        distSender.textContent = sender;
+        distMsg.textContent = msg;
+        distTime.textContent = 'agora';
+        distCallActions.style.display = kind === 'call' ? 'flex' : 'none';
+        distractionToast.style.display = 'flex';
+        requestAnimationFrame(function () {
+          distractionToast.classList.add('show');
+        });
+        if (distractionHideTimeout) clearTimeout(distractionHideTimeout);
+        var duration = kind === 'call' ? 4200 : 4000;
+        distractionHideTimeout = setTimeout(hideDistractionToast, duration);
+      }
+
+      function triggerRandomDistraction() {
+        var roll = Math.random();
+        if (roll < 0.45) {
+          var pn = PHONE_NOTIFS[Math.floor(Math.random() * PHONE_NOTIFS.length)];
+          showDistractionToast('phone', pn.icon, pn.sender, pn.msg);
+          playNotificationPing();
+          try { if (navigator.vibrate) navigator.vibrate(35); } catch (e) {}
+        } else if (roll < 0.62) {
+          var cn = CALL_NOTIFS[Math.floor(Math.random() * CALL_NOTIFS.length)];
+          showDistractionToast('call', '📱', cn.sender, cn.msg);
+          playPhoneRing();
+          try { if (navigator.vibrate) navigator.vibrate([140, 80, 140]); } catch (e) {}
+        } else if (roll < 0.78) {
+          var rn = RADIO_NOTIFS[Math.floor(Math.random() * RADIO_NOTIFS.length)];
+          showDistractionToast('radio', '📻', 'Rádio PX Canal 3', rn.msg);
+          playRadioSquelch();
+        } else if (roll < 0.86 && !workerState.active) {
+          var wSide = Math.random() < 0.5 ? -1 : 1;
+          var wz = Math.round(playerPos.z / TRACK_SPACING - 2) * TRACK_SPACING + TRACK_SPACING * 0.5;
+          worker.position.set(wSide * (8.2 + Math.random() * 4.5), 0.16, wz);
+          worker.rotation.y = wSide < 0 ? Math.PI * 0.35 : -Math.PI * 0.35;
+          worker.visible = true;
+          workerState.active = true;
+          workerState.timer = 9.0;
+        } else if (roll < 0.93 && !droneState.active) {
+          droneState.active = true;
+          droneState.dir = birdState.active ? -birdState.dir : (Math.random() < 0.5 ? 1 : -1);
+          droneState.zOff = -18 - Math.random() * 14;
+          drone.position.set(-droneState.dir * 45, 11.5 + Math.random() * 3.0, playerPos.z + droneState.zOff);
+          drone.visible = true;
+        } else if (!dogState.active) {
+          dogState.active = true;
+          dogState.dir = Math.random() < 0.5 ? 1 : -1;
+          dogState.z = Math.round(playerPos.z / TRACK_SPACING - 1) * TRACK_SPACING + TRACK_SPACING * 0.5;
+          dog.position.set(-dogState.dir * 16, 0.16, dogState.z);
+          dog.rotation.y = dogState.dir > 0 ? 0 : Math.PI;
+          dog.visible = true;
+        }
+      }
+
+      var activeTrains = [];
+      var activeCritters = [];
+
+      function spawnTrain() {
+        if (level >= 10 || activeTrains.length >= 2) return;
+        var sideDir = Math.random() < 0.5 ? -1 : 1;
+        var tracksAhead = 1 + Math.floor(Math.random() * 2);
+        var zTrack = Math.round(playerPos.z / TRACK_SPACING - tracksAhead) * TRACK_SPACING;
+        var xStart = sideDir * (55 + Math.random() * 25);
+        var speed = 11.5 + Math.min(11, (level - 1) * 1.25) + Math.random() * 2;
+        var mesh = buildLocomotive();
+        mesh.position.set(xStart, 0, zTrack);
+        mesh.rotation.y = sideDir < 0 ? 0 : Math.PI;
+        scene.add(mesh);
+
+        var canHonk = false;
+        if (level <= 2 || level >= 9) canHonk = true;
+        else if (level >= 7) canHonk = Math.random() < 0.5;
+
+        activeTrains.push({
+          mesh: mesh, sideDir: sideDir, z: zTrack, speed: speed,
+          stare: 0, active: true, disintegrated: false,
+          canHonk: canHonk, hornFarPlayed: false, hornNearPlayed: false, rumbleTimer: 0
+        });
+      }
+
+      function spawnCritter() {
+        if (level >= 10 || activeCritters.length >= 3) return;
+        var isScorpion = Math.random() < 0.45;
+        var type = isScorpion ? 'scorpion' : 'snake';
+        var sideDir = Math.random() < 0.5 ? -1 : 1;
+        var tracksAhead = 1 + Math.floor(Math.random() * 2);
+        var zTrack = Math.round(playerPos.z / TRACK_SPACING - tracksAhead) * TRACK_SPACING + (Math.random() - 0.5) * 2.2;
+        var xStart = sideDir * (9.5 + Math.random() * 4.5);
+        var mesh = isScorpion ? buildScorpion() : buildSnake();
+        mesh.position.set(xStart, 0.16, zTrack);
+        mesh.rotation.y = sideDir < 0 ? 0 : Math.PI;
+        scene.add(mesh);
+
+        activeCritters.push({
+          mesh: mesh,
+          type: type,
+          sideDir: sideDir,
+          speed: isScorpion ? (1.8 + Math.random() * 1.1) : (1.35 + Math.random() * 0.9),
+          bonus: isScorpion ? 75 : 50,
+          stare: 0
+        });
+      }
+
+      function clearEntities() {
+        activeTrains.forEach(function (t) { scene.remove(t.mesh); });
+        activeTrains = [];
+        activeCritters.forEach(function (c) { scene.remove(c.mesh); });
+        activeCritters = [];
+        bird.visible = false; birdState.active = false;
+        drone.visible = false; droneState.active = false;
+        worker.visible = false; workerState.active = false;
+        dog.visible = false; dogState.active = false;
+        clearSnowSplashes();
+        if (distractionHideTimeout) clearTimeout(distractionHideTimeout);
+        hideDistractionToast();
+      }
+
+      // Banners & HUD helpers (single clean definition)
+      function updateHUD() {
+        document.getElementById('hudScore').textContent = Math.floor(score);
+        document.getElementById('hudLevel').textContent = level;
+        document.getElementById('hudDestroyed').textContent = destroyed;
+      }
+      function showLevelUpBanner(lv) {
+        var msg = '⚡ NÍVEL ' + lv + ' — MAIS TRENS!';
+        if (lv === 3) msg = '🌧️ NÍVEL 3 — CHUVA! TRENS EM SILÊNCIO!';
+        else if (lv === 5) msg = '❄️ NÍVEL 5 — NEVE E RESPINGOS NA TELA!';
+        else if (lv === 7) msg = '☄️ NÍVEL 7 — CHUVA DE METEOROS!';
+        else if (lv === 9) msg = '🌈 NÍVEL 9 — DIA ENSOLARADO!';
+        levelBanner.textContent = msg;
+        levelBanner.style.display = 'block';
+        setTimeout(function () { levelBanner.style.display = 'none'; }, 2400);
+      }
+      function showToast(txt) {
+        toastBanner.textContent = txt;
+        toastBanner.style.display = 'block';
+        setTimeout(function () { toastBanner.style.display = 'none'; }, 1100);
+      }
+      function updateReticle(sec, locking, req) {
+        var ratio = Math.min(1, Math.max(0, sec / req));
+        reticleRing.style.strokeDashoffset = (RING_CIRC * (1 - ratio)).toFixed(1);
+        if (locking && sec > 0.05) {
+          reticle.classList.add('locking');
+          reticleLabel.textContent = sec.toFixed(1) + 's / ' + req.toFixed(1) + 's';
+        } else {
+          reticle.classList.remove('locking');
+          reticleLabel.textContent = '';
+        }
+      }
+
+      function setDifficulty(diff) {
+        selectedDifficulty = diff === 'dificil' ? 'dificil' : 'normal';
+        STARE_TRAIN_SEC = selectedDifficulty === 'dificil' ? 3.0 : 1.5;
+        if (btnDiffNormal) btnDiffNormal.classList.toggle('active', selectedDifficulty === 'normal');
+        if (btnDiffHard) btnDiffHard.classList.toggle('active', selectedDifficulty === 'dificil');
+      }
+
+      function toggleVR() {
+        vrMode = !vrMode;
+        if (vrStateSpan) {
+          vrStateSpan.textContent = vrMode ? 'ON' : 'OFF';
+          vrStateSpan.className = vrMode ? 'state-on' : 'state-off';
+        }
+        btnVR.classList.toggle('on', vrMode);
+        btnVRHud.textContent = 'VR: ' + (vrMode ? 'ON' : 'OFF');
+        vrDivider.style.display = (vrMode && playing) ? 'block' : 'none';
+        vrRetL.style.display = (vrMode && playing) ? 'block' : 'none';
+        vrRetR.style.display = (vrMode && playing) ? 'block' : 'none';
+        distractionToast.classList.toggle('vr-compact', vrMode);
+      }
+      function onDeviceOrient(ev) {
+        if (ev.alpha !== null && ev.beta !== null) {
+          if (!gyroData) syncGyroLabels();
+          gyroData = ev;
+        }
+      }
+      function clearGyroWatchdog() {
+        if (gyroWatchdogId) { clearTimeout(gyroWatchdogId); gyroWatchdogId = null; }
+      }
+      function armGyroWatchdog() {
+        clearGyroWatchdog();
+        gyroWatchdogId = setTimeout(function () {
+          if (gyroOn && !gyroData) syncGyroLabels();
+        }, 2500);
+      }
+      function syncGyroLabels() {
+        var label = 'OFF';
+        var cls = 'state-off';
+        if (gyroOn && gyroData) { label = 'ON'; cls = 'state-on'; }
+        else if (gyroOn && !gyroData) { label = 'SEM SINAL'; cls = 'state-warn'; }
+        else if (gyroStatus === 'denied') { label = 'NEGADO'; cls = 'state-off'; }
+        else if (gyroStatus === 'unsupported') { label = 'INDISPONÍVEL'; cls = 'state-off'; }
+        else if (gyroStatus === 'error') { label = 'ERRO'; cls = 'state-off'; }
+        btnGyro.textContent = 'Giro: ' + label;
+        if (gyroStateSpan) {
+          gyroStateSpan.textContent = label;
+          gyroStateSpan.className = cls;
+        }
+        btnGyroStart.classList.toggle('on', gyroOn && !!gyroData);
+      }
+      function startGyroListening() {
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission().then(function (res) {
+              if (res === 'granted') {
+                gyroOn = true; baseAlpha = null; gyroData = null; gyroStatus = null;
+                window.addEventListener('deviceorientation', onDeviceOrient, true);
+                syncGyroLabels();
+                armGyroWatchdog();
+              } else {
+                gyroStatus = 'denied';
+                syncGyroLabels();
+              }
+            }).catch(function () {
+              gyroStatus = 'error';
+              syncGyroLabels();
+            });
+          } else if (window.DeviceOrientationEvent) {
+            gyroOn = true; baseAlpha = null; gyroData = null; gyroStatus = null;
+            window.addEventListener('deviceorientation', onDeviceOrient, true);
+            syncGyroLabels();
+            armGyroWatchdog();
+          } else {
+            gyroStatus = 'unsupported';
+            syncGyroLabels();
+          }
+        } catch (e) {
+          gyroStatus = 'error';
+          syncGyroLabels();
+        }
+      }
+      function toggleGyro() {
+        if (gyroOn) {
+          gyroOn = false;
+          gyroStatus = null;
+          clearGyroWatchdog();
+          syncGyroLabels();
+          return;
+        }
+        // This artifact's frame only gets delegated access to the phone's motion
+        // sensors after the Claude shell's own "motion" permission is granted.
+        // That prompt (when needed) only actually appears when asked for from a
+        // direct user tap, so ask for it here, right inside this click, before
+        // doing the normal iOS/Android sensor activation below.
+        if (window.claude && typeof window.claude.use === 'function') {
+          window.claude.use('permissions').then(function (permissions) {
+            if (permissions && typeof permissions.request === 'function') {
+              return permissions.request(['motion']);
+            }
+          }).catch(function () {}).then(function () {
+            startGyroListening();
+          });
+        } else {
+          startGyroListening();
+        }
+      }
+
+      // Canvas-only 360° Drag Controls
+      canvas.addEventListener('mousedown', function (e) {
+        dragging = true; lastX = e.clientX; lastY = e.clientY;
+      });
+      canvas.addEventListener('mousemove', function (e) {
+        if (!dragging || !playing) return;
+        yaw -= (e.clientX - lastX) * 0.006;
+        pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - lastY) * 0.006));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      canvas.addEventListener('mouseup', function () { dragging = false; });
+      canvas.addEventListener('mouseleave', function () { dragging = false; });
+
+      canvas.addEventListener('touchstart', function (e) {
+        if (e.touches.length === 1) {
+          dragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      canvas.addEventListener('touchmove', function (e) {
+        if (!dragging || !playing || e.touches.length !== 1) return;
+        yaw -= (e.touches[0].clientX - lastX) * 0.006;
+        pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.touches[0].clientY - lastY) * 0.006));
+        lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+      }, { passive: true });
+      canvas.addEventListener('touchend', function () { dragging = false; });
+      canvas.addEventListener('touchcancel', function () { dragging = false; });
+
+      function bindHold(el, dir) {
+        el.addEventListener('pointerdown', function () { walkDir = dir; el.classList.add('active'); });
+        el.addEventListener('pointerup', function () { if (walkDir === dir) walkDir = 0; el.classList.remove('active'); });
+        el.addEventListener('pointerleave', function () { if (walkDir === dir) walkDir = 0; el.classList.remove('active'); });
+        el.addEventListener('pointercancel', function () { if (walkDir === dir) walkDir = 0; el.classList.remove('active'); });
+      }
+      bindHold(btnForward, -1);
+      bindHold(btnBack, 1);
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') walkKeys.f = true;
+        if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') walkKeys.b = true;
+      });
+      window.addEventListener('keyup', function (e) {
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') walkKeys.f = false;
+        if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') walkKeys.b = false;
+      });
+
+      function startGame() {
+        if (startingLock) return;
+        startingLock = true;
+        setTimeout(function () { startingLock = false; }, 350);
+
+        startScreen.style.display = 'none';
+        gameOverScreen.style.display = 'none';
+        victoryScreen.style.display = 'none';
+        shareFeedback.style.display = 'none';
+        hudTop.style.display = 'flex';
+        hudBottom.style.display = 'flex';
+        reticle.style.display = 'block';
+        vrDivider.style.display = vrMode ? 'block' : 'none';
+        vrRetL.style.display = vrMode ? 'block' : 'none';
+        vrRetR.style.display = vrMode ? 'block' : 'none';
+
+        score = 0;
+        level = 1;
+        destroyed = 0;
+        crittersNeutralized = 0;
+        graceTimer = 1.5;
+        walkDir = 0;
+        walkKeys.f = false; walkKeys.b = false;
+        yaw = 0; pitch = 0; baseAlpha = null;
+        playerPos.x = 0; playerPos.z = 3.5;
+        walkPhase = 0;
+        footTimer = 0;
+        trainSpawnTimer = 1.4;
+        critterSpawnTimer = 2.8;
+        birdTimer = 3.0;
+        distractionTimer = 7.0;
+        btnSave.disabled = false;
+        btnSave.textContent = 'Salvar';
+        if (startPlayerNameInput && playerNameInput) {
+          playerNameInput.value = startPlayerNameInput.value.trim() || 'TST';
+        }
+
+        clearEntities();
+        resetTracks();
+        gameState = 'playing';
+        playing = true;
+        setScenarioPhase(1);
+        updateWeather(10);
+        updateHUD();
+        updateReticle(0, false, STARE_TRAIN_SEC);
+
+        try { initAudio(); } catch (e) {}
+        try { startArcadeMusic(); } catch (e) {}
+        try { if (!gyroOn) toggleGyro(); } catch (e) {}
+      }
+
+      function exitToMenu() {
+        playing = false;
+        gameState = 'menu';
+        stopArcadeMusic();
+        setRainAmbience(false);
+        clearEntities();
+        hudTop.style.display = 'none';
+        hudBottom.style.display = 'none';
+        reticle.style.display = 'none';
+        vrDivider.style.display = 'none';
+        vrRetL.style.display = 'none';
+        vrRetR.style.display = 'none';
+        gameOverScreen.style.display = 'none';
+        victoryScreen.style.display = 'none';
+        renderLB('startLB');
+        startScreen.style.display = 'flex';
+      }
+
+      function triggerGameOver() {
+        playing = false;
+        gameState = 'gameover';
+        stopArcadeMusic();
+        setRainAmbience(false);
+        playCrash();
+        hudTop.style.display = 'none';
+        hudBottom.style.display = 'none';
+        reticle.style.display = 'none';
+        vrDivider.style.display = 'none';
+        vrRetL.style.display = 'none';
+        vrRetR.style.display = 'none';
+        clearSnowSplashes();
+        hideDistractionToast();
+        document.getElementById('goScore').textContent = Math.floor(score);
+        document.getElementById('goLevel').textContent = level;
+        renderLB('goLB');
+        gameOverScreen.style.display = 'flex';
+      }
+
+      function triggerVictory() {
+        playing = false;
+        gameState = 'victory';
+        stopArcadeMusic();
+        setRainAmbience(false);
+        clearEntities();
+        setScenarioPhase(10);
+        playVictoryChime();
+        hudTop.style.display = 'none';
+        hudBottom.style.display = 'none';
+        reticle.style.display = 'none';
+        vrDivider.style.display = 'none';
+        vrRetL.style.display = 'none';
+        vrRetR.style.display = 'none';
+
+        var pName = (startPlayerNameInput && startPlayerNameInput.value.trim()) || 'TST';
+        saveLB(pName, Math.floor(score), 10);
+
+        document.getElementById('vicScore').textContent = Math.floor(score);
+        document.getElementById('vicLevel').textContent = '10';
+        document.getElementById('vicDestroyed').textContent = destroyed;
+        document.getElementById('vicCritters').textContent = crittersNeutralized;
+
+        var diffBadge = document.getElementById('vicDiffBadge');
+        var isHard = (selectedDifficulty === 'dificil');
+        if (diffBadge) {
+          diffBadge.textContent = isHard ? 'DIFÍCIL' : 'NORMAL';
+          diffBadge.className = 'vic-diff-badge' + (isHard ? ' hard' : '');
+        }
+
+        var badgesEl = document.getElementById('vicBadges');
+        if (badgesEl) {
+          var badges = [
+            { cls: 'ach-chip gold', txt: '🏆 Travessia Segura (LV 10)' },
+            { cls: 'ach-chip', txt: '👀 Olhar de Águia (' + destroyed + ' trens)' }
+          ];
+          if (crittersNeutralized >= 1) {
+            badges.push({ cls: 'ach-chip', txt: '🐍 Sentinela da Fauna (' + crittersNeutralized + ' sinalizados)' });
+          }
+          if (isHard) {
+            badges.push({ cls: 'ach-chip gold', txt: '🔥 Mestre no Difícil' });
+          }
+          badgesEl.innerHTML = badges.map(function (b) {
+            return '<span class="' + b.cls + '">' + b.txt + '</span>';
+          }).join('');
+        }
+
+        renderLB('vicLB');
+        victoryScreen.style.display = 'flex';
+      }
+
+      function shareVictory() {
+        var diffLabel = selectedDifficulty === 'dificil' ? 'DIFÍCIL' : 'NORMAL';
+        var text = 'Você chegou a salvo na dificuldade ' + diffLabel + '! Concluí o Nível 10 no Olhar 360°: Trilhos Infinitos (PRUMO) com ' + Math.floor(score) + ' pontos, ' + destroyed + ' trens desintegrados e ' + crittersNeutralized + ' cobras/escorpiões sinalizados!';
+        function copyFallback() {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch (e) {}
+          shareFeedback.style.display = 'block';
+          setTimeout(function () { shareFeedback.style.display = 'none'; }, 2400);
+        }
+        if (navigator.share) {
+          navigator.share({ title: 'Olhar 360°: Trilhos Infinitos', text: text }).catch(function () {
+            copyFallback();
+          });
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            shareFeedback.style.display = 'block';
+            setTimeout(function () { shareFeedback.style.display = 'none'; }, 2400);
+          }).catch(copyFallback);
+        } else {
+          copyFallback();
+        }
+      }
+
+      // Bind UI Buttons cleanly
+      if (btnDiffNormal) btnDiffNormal.addEventListener('click', function () { setDifficulty('normal'); });
+      if (btnDiffHard) btnDiffHard.addEventListener('click', function () { setDifficulty('dificil'); });
+      btnStart.addEventListener('click', startGame);
+      btnRestart.addEventListener('click', startGame);
+      btnRestartVictory.addEventListener('click', startGame);
+      btnVictoryMenu.addEventListener('click', exitToMenu);
+      btnShareVictory.addEventListener('click', shareVictory);
+      btnSave.addEventListener('click', function () {
+        var nm = (playerNameInput.value || 'TST').trim();
+        saveLB(nm, Math.floor(score), level);
+        renderLB('goLB');
+        btnSave.disabled = true;
+        btnSave.textContent = 'Salvo!';
+      });
+      btnMute.addEventListener('click', toggleMute);
+      btnVR.addEventListener('click', toggleVR);
+      btnVRHud.addEventListener('click', toggleVR);
+      btnGyro.addEventListener('click', toggleGyro);
+      btnGyroStart.addEventListener('click', toggleGyro);
+      btnExit.addEventListener('click', exitToMenu);
+
+      function updateWeather(dt) {
+        var cfg = PHASE_CFG[scenarioPhase] || PHASE_CFG.day;
+        var k = Math.min(1, dt * 1.6);
+
+        _tSky.setHex(cfg.sky);
+        _tFog.setHex(cfg.fog);
+        _tHemi.setHex(cfg.hemiC);
+        _tSun.setHex(cfg.sunC);
+        _tLamp.setHex(cfg.lamp);
+        _tGround.setHex(cfg.gCol);
+
+        skyMat.color.lerp(_tSky, k);
+        scene.fog.color.lerp(_tFog, k);
+        scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, cfg.dens, k);
+        hemi.color.lerp(_tHemi, k);
+        hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, cfg.hemiI, k);
+        sun.color.lerp(_tSun, k);
+        sun.intensity = THREE.MathUtils.lerp(sun.intensity, cfg.sunI, k);
+        nightLampMat.color.lerp(_tLamp, k);
+        mats.ground.color.lerp(_tGround, k);
+        mats.ridge.color.lerp(_tGround, k);
+
+        if (scenarioPhase === 'rain' || scenarioPhase === 'snow') {
+          rainPoints.position.set(playerPos.x, 0, playerPos.z);
+          var attr = rainGeo.getAttribute('position');
+          var arr = attr.array;
+          var isSnow = (scenarioPhase === 'snow');
+          var tSec = performance.now() * 0.001;
+          for (var i = 0; i < arr.length; i += 3) {
+            if (isSnow) {
+              arr[i] += Math.sin(tSec * 1.4 + i) * 1.6 * dt;
+              arr[i + 1] -= 4.2 * dt;
+            } else {
+              arr[i] += 2.6 * dt;
+              arr[i + 1] -= 25.0 * dt;
+            }
+            if (arr[i + 1] < 0) {
+              arr[i] = (Math.random() - 0.5) * 56;
+              arr[i + 1] = 20 + Math.random() * 4;
+              arr[i + 2] = (Math.random() - 0.5) * 56;
+            }
+          }
+          attr.needsUpdate = true;
+
+          if (isSnow && playing) {
+            snowSplashTimer -= dt;
+            if (snowSplashTimer <= 0) {
+              spawnSnowSplash();
+              snowSplashTimer = 2.0 + Math.random() * 2.0;
+            }
+          }
+        }
+
+        if (scenarioPhase === 'meteor') {
+          starField.position.set(playerPos.x, 0, playerPos.z);
+          for (var m = 0; m < meteors.length; m++) {
+            var mo = meteors[m];
+            if (mo.delay > 0) {
+              mo.delay -= dt;
+              if (mo.delay <= 0) mo.group.visible = true;
+              continue;
+            }
+            mo.group.position.x += mo.vx * dt;
+            mo.group.position.y += mo.vy * dt;
+            mo.group.position.z += mo.vz * dt;
+            if (mo.group.position.y < 1.5 || Math.abs(mo.group.position.z - playerPos.z) > 95) {
+              resetMeteor(mo, false);
+            }
+          }
+        }
+
+        if (scenarioPhase === 'sunny') {
+          rainbowMesh.position.set(playerPos.x, 26, playerPos.z - 95);
+        }
+      }
+
+      function renderFrame() {
+        var w = window.innerWidth;
+        var h = window.innerHeight;
+        if (!vrMode) {
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, w, h);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.render(scene, camera);
+        } else {
+          var hw = Math.floor(w / 2);
+          renderer.setScissorTest(true);
+          camera.aspect = hw / h;
+          camera.updateProjectionMatrix();
+          renderer.setScissor(0, 0, hw, h);
+          renderer.setViewport(0, 0, hw, h);
+          renderer.render(scene, camera);
+          renderer.setScissor(hw, 0, hw, h);
+          renderer.setViewport(hw, 0, hw, h);
+          renderer.render(scene, camera);
+          renderer.setScissorTest(false);
+        }
+      }
+
+      var lastTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        var dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        var dustDirty = false;
+        for (var i = 0; i < MAX_DUST; i++) {
+          if (dustLife[i] > 0) {
+            var p3 = i * 3;
+            dustPos[p3] += dustVel[p3] * dt;
+            dustPos[p3 + 1] += dustVel[p3 + 1] * dt;
+            dustPos[p3 + 2] += dustVel[p3 + 2] * dt;
+            dustVel[p3 + 1] -= 10 * dt;
+            dustLife[i] -= dt;
+            if (dustLife[i] <= 0) dustPos[p3 + 1] = -999;
+            dustDirty = true;
+          }
+        }
+        if (dustDirty) dustGeo.getAttribute('position').needsUpdate = true;
+
+        if (!playing) {
+          camera.rotation.y = Math.sin(now * 0.0002) * 0.18;
+          renderFrame();
+          return;
+        }
+
+        if (graceTimer > 0) graceTimer = Math.max(0, graceTimer - dt);
+        updateWeather(dt);
+
+        var moveZ = -1;
+        if (walkKeys.b || walkDir === 1) moveZ = 1;
+        playerPos.x = 0;
+        playerPos.z += moveZ * WALK_SPEED * dt;
+        walkPhase += dt * 7.5;
+        footTimer += dt;
+        if (footTimer >= 0.45) { footTimer = 0; playFootstep(); }
+
+        var bobY = EYE_HEIGHT + Math.sin(walkPhase) * 0.04;
+        camera.position.set(playerPos.x, bobY, playerPos.z);
+        skyMesh.position.copy(camera.position);
+        ground.position.z = playerPos.z - 16;
+
+        if (gyroOn && gyroData) {
+          var alpha = THREE.MathUtils.degToRad(gyroData.alpha || 0);
+          var beta = THREE.MathUtils.degToRad(gyroData.beta || 0);
+          var gamma = THREE.MathUtils.degToRad(gyroData.gamma || 0);
+          if (baseAlpha === null) baseAlpha = alpha;
+          var euler = new THREE.Euler(beta, alpha - baseAlpha, -gamma, 'YXZ');
+          camera.quaternion.setFromEuler(euler);
+          camera.quaternion.multiply(new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2));
+        } else {
+          camera.rotation.order = 'YXZ';
+          camera.rotation.y = yaw;
+          camera.rotation.x = pitch;
+        }
+
+        for (var k = 0; k < tracks.length; k++) {
+          var tr = tracks[k];
+          if (tr.position.z > playerPos.z + TRACK_SPACING * 2.0) {
+            tr.position.z -= TRACK_POOL_COUNT * TRACK_SPACING;
+          } else if (tr.position.z < playerPos.z - (TRACK_POOL_COUNT - 2) * TRACK_SPACING) {
+            tr.position.z += TRACK_POOL_COUNT * TRACK_SPACING;
+          }
+        }
+
+        trainSpawnTimer -= dt;
+        if (trainSpawnTimer <= 0) {
+          spawnTrain();
+          trainSpawnTimer = Math.max(2.6, 5.2 - (level - 1) * 0.45) + Math.random() * 1.4;
+        }
+        critterSpawnTimer -= dt;
+        if (critterSpawnTimer <= 0) {
+          spawnCritter();
+          critterSpawnTimer = 4.0 + Math.random() * 3.5;
+        }
+        birdTimer -= dt;
+        if (birdTimer <= 0 && !birdState.active) {
+          birdState.active = true;
+          birdState.dir = Math.random() < 0.5 ? 1 : -1;
+          birdState.zOff = -12 - Math.random() * 12;
+          bird.position.set(-birdState.dir * 42, 7.2 + Math.random() * 2.5, playerPos.z + birdState.zOff);
+          bird.visible = true;
+          birdTimer = 8 + Math.random() * 6;
+        }
+        distractionTimer -= dt;
+        if (distractionTimer <= 0) {
+          triggerRandomDistraction();
+          distractionTimer = Math.max(6.0, 13.5 - (level - 1) * 0.7) + Math.random() * 2.5;
+        }
+
+        if (birdState.active) {
+          bird.position.x += birdState.dir * 13 * dt;
+          bird.position.z = playerPos.z + birdState.zOff;
+          bird.rotation.y = birdState.dir > 0 ? 0 : Math.PI;
+          birdState.phase += dt * 10;
+          var flap = Math.sin(birdState.phase);
+          wL.sh.rotation.x = flap * 0.55;
+          wR.sh.rotation.x = -flap * 0.55;
+          wL.el.rotation.x = Math.sin(birdState.phase - 0.6) * 0.32;
+          wR.el.rotation.x = -Math.sin(birdState.phase - 0.6) * 0.32;
+          if (Math.abs(bird.position.x) > 50) {
+            birdState.active = false;
+            bird.visible = false;
+          }
+        }
+
+        if (droneState.active) {
+          drone.position.x += droneState.dir * 11 * dt;
+          drone.position.z = playerPos.z + droneState.zOff;
+          drone.rotation.y = droneState.dir > 0 ? 0 : Math.PI;
+          dRotor.rotation.y += dt * 22;
+          if (Math.abs(drone.position.x) > 54) {
+            droneState.active = false;
+            drone.visible = false;
+          }
+        }
+
+        if (workerState.active) {
+          workerState.timer -= dt;
+          workerState.phase += dt * 9;
+          wkArm.rotation.z = Math.sin(workerState.phase) * 0.55 - 0.25;
+          if (workerState.timer <= 0 || worker.position.z > playerPos.z + 8) {
+            workerState.active = false;
+            worker.visible = false;
+          }
+        }
+
+        if (dogState.active) {
+          dog.position.x += dogState.dir * 4.2 * dt;
+          dogState.phase += dt * 14;
+          for (var dli = 0; dli < dogLegs.length; dli++) {
+            dogLegs[dli].rotation.z = Math.sin(dogState.phase + (dli % 2 === 0 ? 0 : Math.PI)) * 0.45;
+          }
+          if (Math.abs(dog.position.x) > 22 || Math.abs(dog.position.z - playerPos.z) > 28) {
+            dogState.active = false;
+            dog.visible = false;
+          }
+        }
+
+        camera.getWorldDirection(_camDir);
+        var lockTrain = false;
+        var maxTrainStare = 0;
+        var lockCritter = false;
+        var maxCritterStare = 0;
+
+        for (var ci = activeCritters.length - 1; ci >= 0; ci--) {
+          var c = activeCritters[ci];
+          c.mesh.position.x += (c.sideDir < 0 ? 1 : -1) * c.speed * dt;
+          c.mesh.userData.phase += dt * (c.type === 'snake' ? 8.5 : 13);
+          if (c.type === 'snake') {
+            var segs = c.mesh.userData.segs;
+            for (var s = 0; s < segs.length; s++) {
+              segs[s].position.z = Math.sin(c.mesh.userData.phase - s * 0.7) * 0.16;
+              if (segs[s].userData.tongue) segs[s].userData.tongue.visible = Math.sin(c.mesh.userData.phase * 1.8) > 0.3;
+            }
+          } else {
+            c.mesh.userData.tail.rotation.z = Math.sin(c.mesh.userData.phase * 0.5) * 0.12;
+            var legs = c.mesh.userData.legs;
+            for (var l = 0; l < legs.length; l++) {
+              legs[l].rotation.y = Math.sin(c.mesh.userData.phase + l * 0.9) * 0.25;
+            }
+          }
+
+          _toTarget.copy(c.mesh.position).sub(camera.position).normalize();
+          if (_camDir.dot(_toTarget) > 0.90) {
+            c.stare += dt;
+            lockCritter = true;
+            if (c.stare > maxCritterStare) maxCritterStare = c.stare;
+          } else {
+            c.stare = Math.max(0, c.stare - dt * 1.5);
+          }
+
+          if (c.stare >= STARE_CRITTER_SEC) {
+            emitDust(c.mesh.position, 22, 0x4ade80, 0xeab308, 1.0);
+            playPuff();
+            score += c.bonus;
+            crittersNeutralized += 1;
+            showToast('+' + c.bonus + ' ' + (c.type === 'scorpion' ? 'ESCORPIÃO SINALIZADO!' : 'COBRA SINALIZADA!'));
+            updateHUD();
+            scene.remove(c.mesh);
+            activeCritters.splice(ci, 1);
+            continue;
+          }
+          if (Math.abs(c.mesh.position.x) > 16 || Math.abs(c.mesh.position.z - playerPos.z) > 26) {
+            scene.remove(c.mesh);
+            activeCritters.splice(ci, 1);
+          }
+        }
+
+        _playerMin.set(camera.position.x - 0.22, 0.0, camera.position.z - 0.22);
+        _playerMax.set(camera.position.x + 0.22, EYE_HEIGHT, camera.position.z + 0.22);
+        _playerBox.set(_playerMin, _playerMax);
+
+        for (var ti = activeTrains.length - 1; ti >= 0; ti--) {
+          var trn = activeTrains[ti];
+          if (!trn.active || trn.disintegrated) {
+            scene.remove(trn.mesh);
+            activeTrains.splice(ti, 1);
+            continue;
+          }
+
+          trn.mesh.position.x += (trn.sideDir < 0 ? 1 : -1) * trn.speed * dt;
+          trn.mesh.userData.flash += dt * 12;
+          var fOn = Math.sin(trn.mesh.userData.flash) > 0;
+          trn.mesh.userData.ditchL.material.color.setHex(fOn ? 0xffffff : 0x554422);
+          trn.mesh.userData.ditchR.material.color.setHex(fOn ? 0x554422 : 0xffffff);
+
+          var spin = (trn.speed * dt) / 0.55;
+          var wheels = trn.mesh.userData.wheels;
+          for (var wi = 0; wi < wheels.length; wi++) wheels[wi].rotation.z -= spin;
+
+          computeSolidTrainBox(trn.mesh, _trainBox);
+          _trainBox.getCenter(_trainCenter);
+
+          var trnDist = _trainCenter.distanceTo(camera.position);
+          if (trn.canHonk) {
+            if (!trn.hornFarPlayed && trnDist <= 65) {
+              trn.hornFarPlayed = true;
+              playHorn(_trainCenter, false);
+            } else if (!trn.hornNearPlayed && trnDist <= 28) {
+              trn.hornNearPlayed = true;
+              playHorn(_trainCenter, true);
+            }
+          }
+          trn.rumbleTimer -= dt;
+          if (trnDist < 24 && trn.rumbleTimer <= 0) {
+            trn.rumbleTimer = 0.24;
+            playRailRumble(_trainCenter);
+          }
+
+          _toTarget.copy(_trainCenter).sub(camera.position).normalize();
+          if (_camDir.dot(_toTarget) > 0.72) {
+            trn.stare += dt;
+            lockTrain = true;
+            if (trn.stare > maxTrainStare) maxTrainStare = trn.stare;
+          } else {
+            trn.stare = Math.max(0, trn.stare - dt * 1.4);
+          }
+
+          if (trn.stare >= STARE_TRAIN_SEC) {
+            trn.disintegrated = true;
+            trn.active = false;
+            emitDust(_trainCenter, 50, 0x9ca3af, 0xfbbf24, 12);
+            playPuff();
+            scene.remove(trn.mesh);
+            activeTrains.splice(ti, 1);
+
+            destroyed += 1;
+            score += 100;
+            var newLevel = 1 + Math.floor(destroyed / 3);
+            if (newLevel >= 10) {
+              level = 10;
+              updateHUD();
+              triggerVictory();
+              return;
+            }
+            if (newLevel > level) {
+              level = newLevel;
+              graceTimer = 1.5;
+              setScenarioPhase(level);
+              showLevelUpBanner(level);
+            } else {
+              showToast('💨 TREM DESINTEGRADO! +100');
+            }
+            updateHUD();
+            continue;
+          }
+
+          if (graceTimer <= 0) {
+            _trainBox.min.x += 0.05;
+            _trainBox.max.x -= 0.05;
+            _trainBox.min.z += 0.05;
+            _trainBox.max.z -= 0.05;
+            if (_trainBox.intersectsBox(_playerBox)) {
+              triggerGameOver();
+              return;
+            }
+          }
+
+          if (Math.abs(trn.mesh.position.x) > 105 || Math.abs(trn.z - playerPos.z) > 40) {
+            trn.active = false;
+            scene.remove(trn.mesh);
+            activeTrains.splice(ti, 1);
+          }
+        }
+
+        if (lockTrain) updateReticle(maxTrainStare, true, STARE_TRAIN_SEC);
+        else if (lockCritter) updateReticle(maxCritterStare, true, STARE_CRITTER_SEC);
+        else updateReticle(0, false, STARE_TRAIN_SEC);
+
+        renderFrame();
+      }
+
+      window.addEventListener('resize', function () {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.onload = function () {
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
